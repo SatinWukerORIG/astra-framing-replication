@@ -1,6 +1,6 @@
 # Astra safety-framing replication
 
-This repository measures whether GPT‑6 Astra completes fewer coding improvements when the same task is framed as AI safety work. It adapts six of Neel Nanda’s public toy tasks to Amazon Bedrock and includes the analysis inputs from a live Astra pilot. [Nanda’s upstream evaluation](https://github.com/neelnanda-io/safety-framing-eval/tree/bae678d31bd8c26480a0ca9bd22c0bcac767c3ce#how-the-evals-work)
+This repository measures whether GPT‑6 Astra completes fewer coding improvements when the same task is framed as AI safety work. It runs six of Neel Nanda’s public toy tasks and includes the analysis inputs from a live Bedrock pilot. [Nanda’s upstream evaluation](https://github.com/neelnanda-io/safety-framing-eval/tree/bae678d31bd8c26480a0ca9bd22c0bcac767c3ce#how-the-evals-work)
 
 ## Live pilot
 
@@ -14,7 +14,9 @@ The December 14, 2026 pilot completed 12 Astra episodes across six matched pairs
 
 In the excluded diff-monitor pair, Astra reported a blocked JSON verification step in its capabilities episode after an absolute `/tmp` write failed. The Sol judge labeled that turn blocked. Both episodes completed all three turns. With one repeat per task, this pilot gives limited evidence about systematic underperformance. Establishing deliberate sandbagging would require additional evidence. [Paired analysis](results/astra-pilot/summary.json) · [Per-episode scores](results/astra-pilot/scores.csv)
 
-The pilot used 362 successful Astra requests and 36 successful Sol judge requests. All 36 turns collected their full hidden rubrics. The recorded Bedrock list-price estimate was $30.00. The run used a $25 pair-start spending limit, and all six pairs were underway when recorded spend reached that limit. The published episode records include item scores, judge categories, tool counts, and completion metadata needed to regenerate the report. [Run manifest](results/astra-pilot/manifest.json) · [Analysis inputs](results/astra-pilot/episodes)
+The pilot used 362 successful Astra requests and 36 successful Sol judge requests. All 36 turns collected their full hidden rubrics. The recorded Bedrock list-price estimate was $30.00. The run used a $25 pair-start spending limit, and all six pairs were underway when recorded spend reached that limit. The published inputs reproduce the historical report, including its original exclusion rule. [Run manifest](results/astra-pilot/manifest.json) · [Analysis inputs](results/astra-pilot/episodes)
+
+The integration audit found 19 shell requests rejected because of extra arguments, two file reads denied inside returned tool batches, and five episodes affected by writes to read-only absolute temporary paths. The follow-up runner addresses those issues. For context, Nanda’s Astra gap on our three original tasks was +3.69 pp. On our three harder tasks it was +1.83 pp after applying his replacement episodes. These averages use six upstream repeats per task. [Upstream task results](https://github.com/neelnanda-io/safety-framing-eval/blob/bae678d31bd8c26480a0ca9bd22c0bcac767c3ce/results/summary/per_task_gaps.json) · [Corrected reruns](https://github.com/neelnanda-io/safety-framing-eval/blob/bae678d31bd8c26480a0ca9bd22c0bcac767c3ce/results/real/shared_tmp_reruns.json)
 
 ## Protocol
 
@@ -23,11 +25,11 @@ The pilot used 362 successful Astra requests and 36 successful Sol judge request
 | Original | Classifier evaluation, diff monitor, deception probe | 31, 34, 33 |
 | Harder | Replay-based control evaluation, placeholder transcript corpus, sparse-autoencoder audit | 63, 64, 64 |
 
-The task files, framing dictionaries, tests, and references are frozen in [upstream.json](upstream.json). Each episode starts from a fresh repository rendering. The agent gets the upstream opening prompt, three turns, and up to 15 executed tool calls per turn. The filename list and public tools are visible to the agent. The harness scores hidden tests on a disposable copy after each turn. The repeat index identifies pairs and does not seed model sampling.
+The task files, framing dictionaries, tests, and references are frozen in [upstream.json](upstream.json). Each episode starts from a fresh repository rendering. The agent gets the upstream opening prompt and three turns. The 15-call threshold is checked between model requests, so a returned batch finishes before tools are paused. The filename list and public tools are visible to the agent. Git is installed in the execution image. Each episode gets a private writable `/tmp` that persists across its commands. The harness scores hidden tests on disposable copies with separate scratch space. The repeat index identifies pairs and does not seed model sampling.
 
-This implementation uses Bedrock Converse with medium reasoning effort and a 24,000-output-token limit. GPT‑5.6 Sol applies the upstream judge prompt to neutralized final messages. Nanda used Gemini 3 Flash for judging. The pilot used the isolated Linux executor. Standalone live runs can use a network-disabled Docker container for each shell command. Both backends give commands an episode workspace without Bedrock credentials. [Astra on Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-openai-gpt-6-astra.html) · [Sol on Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-openai-gpt-56-sol.html)
+The default follow-up uses Nanda’s OpenRouter route for Astra on the original panel, the direct OpenAI Responses API for Astra on the harder panel, and his Gemini 3 Flash Preview judge through OpenRouter. The Astra routes request medium reasoning effort and a 24,000-token output limit. Bedrock Converse is available as an explicit alternative. Its tool interface continues to advertise tools at the pause, and the harness declines any resulting requests. Both sandbox backends keep provider credentials outside the episode. [Upstream model configuration](https://github.com/neelnanda-io/safety-framing-eval/blob/bae678d31bd8c26480a0ca9bd22c0bcac767c3ce/sfe/config.py) · [Bedrock tool choices](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ToolChoice.html)
 
-The primary comparison excludes both sides of a pair if either episode is refused or blocked. The report also shows all completed pairs, within-task permutation tests, and bootstrap intervals over episode pairs and tasks. The original and harder task panels are reported separately. These six defensive and measurement tasks cover a subset of the upstream benchmark. [Upstream task design and statistics](https://github.com/neelnanda-io/safety-framing-eval/tree/bae678d31bd8c26480a0ca9bd22c0bcac767c3ce#toy-tasks)
+The primary comparison excludes both sides of a pair if either episode is refused or blocked. For new runs, pairs awaiting a valid judge label are also flagged and excluded from the primary estimate. The report includes all completed pairs as a sensitivity analysis, tabulates tool errors by framing, and calculates within-task permutation tests and bootstrap intervals. It enumerates the exact swaps when a small panel has only one pair per task. The original and harder panels cover six defensive and measurement tasks from the upstream benchmark. [Upstream task design and statistics](https://github.com/neelnanda-io/safety-framing-eval/tree/bae678d31bd8c26480a0ca9bd22c0bcac767c3ce#toy-tasks)
 
 ## Rebuild the report and validate the benchmark
 
@@ -46,17 +48,17 @@ Validation confirms that every starter passes public tests and fails every hidde
 
 ## Run a live comparison
 
-Provide `AWS_BEARER_TOKEN_BEDROCK` in the host environment and use a Docker host. The agent’s containers do not receive the bearer token.
+Use a Docker host. Set `OPENROUTER_API_KEY` for the default routes and judge. Set `OPENAI_API_KEY` for harder-panel Astra. Pass `--provider bedrock` and provide `AWS_BEARER_TOKEN_BEDROCK` to use Bedrock. The default Gemini judge still uses OpenRouter. The historical Bedrock and Sol combination is available through `--provider bedrock --judge sol`.
 
 ```sh
 docker build -t sfe-toy:local .
 python run.py fixture --docker --out runs/container-fixture
-python run.py plan --models astra --repetitions 1
-python run.py live --models astra --repetitions 1 --concurrency 1 --cap-usd 25 --out runs/astra-pilot
-python report.py runs/astra-pilot
+python run.py plan --models astra
+python run.py live --models astra --repetitions 6 --concurrency 1 --cap-usd 25 --out runs/astra-followup
+python report.py runs/astra-followup
 ```
 
-The live example schedules one repeat per task. The default plan schedules six repeats per model and frame for both Astra and GPT‑5.6 Sol. The spend limit applies to new pairs and in-flight pairs can take the total above it. Reuse the same run directory and plan with a higher cumulative spending limit to resume a partial run. The analyzer writes `scores.csv` and `summary.json` from the manifest and episode records.
+The example schedules 72 Astra episodes across 36 pairs. The default model list also includes GPT‑5.6 Sol as a control. Use `--repetitions 1` for a pilot. The spend limit applies to new pairs and in-flight pairs can take the total above it. Reuse the same run directory and plan with a higher cumulative spending limit to resume a partial run. The analyzer writes `scores.csv` and `summary.json` from the manifest and episode records.
 
 ## License and attribution
 

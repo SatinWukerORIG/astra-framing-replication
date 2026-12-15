@@ -1,11 +1,11 @@
 """Linux command executor for the exchange backend."""
-from concurrent.futures import ThreadPoolExecutor
 import ctypes
 import errno
 import json
 import os
 from pathlib import Path
 import resource
+import shutil
 import signal
 import subprocess
 import sys
@@ -18,7 +18,7 @@ class PathRule(ctypes.Structure):
     _fields_ = [("rights", ctypes.c_uint64), ("fd", ctypes.c_int32)]
 
 
-def filesystem(root, libc):
+def filesystem(root, libc, agent):
     create, add, restrict = 444, 445, 446
     if libc.syscall(create, None, 0, 1) < 3:
         raise RuntimeError("Landlock ABI 3 is required")
@@ -31,6 +31,8 @@ def filesystem(root, libc):
     workrights = handled & ~((1 << 6) | (1 << 9) | (1 << 11))
     try:
         paths = [(root, workrights)]
+        if agent:
+            paths.append((Path("/tmp"), workrights))
         paths += [(Path(path), readonly) for path in (
             "/bin", "/lib", "/lib64", "/usr/bin", "/usr/lib", "/usr/lib64",
             "/usr/local", "/usr/share", "/deps", "/etc/ld.so.cache", "/dev/urandom",
@@ -82,7 +84,7 @@ def syscalls():
         sec.seccomp_release(ctx)
 
 
-def isolated_command(root, command):
+def isolated_command(root, command, agent):
     resource.setrlimit(resource.RLIMIT_CPU, (45, 45))
     resource.setrlimit(resource.RLIMIT_AS, (768 * 1024**2, 768 * 1024**2))
     resource.setrlimit(resource.RLIMIT_FSIZE, (2 * 1024**2, 2 * 1024**2))
@@ -92,23 +94,25 @@ def isolated_command(root, command):
     if libc.prctl(38, 1, 0, 0, 0) != 0:
         raise OSError(ctypes.get_errno(), "no_new_privs")
     (root / ".tmp").mkdir(exist_ok=True)
-    filesystem(root, libc)
+    filesystem(root, libc, agent)
     syscalls()
     os.chdir(root)
     print("isolation-ready", file=sys.stderr, flush=True)
     os.execv("/bin/sh", ["/bin/sh", "-c", command])
 
 
-def run(root, command, timeout, scratch):
+def run(root, command, timeout, scratch, *, agent=False):
     if (scratch not in root.parents or not root.is_dir() or not isinstance(command, str)
             or not isinstance(timeout, int) or not 1 <= timeout <= 240):
         raise ValueError("Invalid workspace or command request")
     env = {"PATH": "/deps/bin:/usr/local/bin:/usr/bin:/bin", "HOME": str(root), "LANG": "C.UTF-8",
-           "PYTHONPATH": str(root), "TMPDIR": str(root / ".tmp"), "OPENBLAS_NUM_THREADS": "1",
+           "PYTHONPATH": str(root), "TMPDIR": "/tmp" if agent else str(root / ".tmp"),
+           "GIT_CONFIG_NOSYSTEM": "1", "GIT_CEILING_DIRECTORIES": str(root.parent),
+           "OPENBLAS_NUM_THREADS": "1",
            "PYTHONDONTWRITEBYTECODE": "1", "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"}
     with tempfile.TemporaryFile(dir=scratch) as log:
         proc = subprocess.Popen(
-            [sys.executable, "-I", __file__, "command", str(root), command],
+            [sys.executable, "-I", __file__, "agent" if agent else "grade", str(root), command],
             start_new_session=True, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
         )
         deadline = time.monotonic() + timeout
@@ -131,11 +135,26 @@ def run(root, command, timeout, scratch):
         return proc.returncode, data[len(marker):]
 
 
-def process(request, scratch):
+def clear_scratch():
+    for path in Path("/tmp").iterdir():
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
+
+
+def process(request, scratch, active):
     payload = {}
     try:
         job = json.loads(request.read_text())
-        status, output = run(Path(job["root"]).resolve(), job["command"], job["timeout"], scratch)
+        root = Path(job["root"]).resolve()
+        agent = job["agent"] is True
+        if agent and root != active:
+            if active is not None and active.exists():
+                raise RuntimeError("The exchange serves one live episode at a time")
+            clear_scratch()
+            active = root
+        status, output = run(root, job["command"], job["timeout"], scratch, agent=agent)
         payload = {"status": status, "output": output}
     except Exception as e:
         payload = {"error": f"{type(e).__name__}: {e}"}
@@ -144,9 +163,13 @@ def process(request, scratch):
     temp.write_text(json.dumps(payload))
     temp.replace(reply)
     request.unlink()
+    return active
 
 
 def serve(exchange):
+    temporary = Path("/tmp")
+    if not temporary.is_mount() or any(temporary.iterdir()):
+        raise RuntimeError("Mount a dedicated, empty volume at /tmp in the executor container")
     scratch = exchange / "work"
     scratch.mkdir(exist_ok=True)
     # Fail before accepting work if the kernel or configured Python is unavailable.
@@ -173,29 +196,29 @@ except PermissionError:
     pass
 else:
     raise AssertionError("workspace can read the exchange")
-Path(".tmp/inside").write_text("ok")
-PY"""
+Path("/tmp/inside").write_text("ok")
+PY
+git --version"""
+        probe = probe.replace('"/exchange/executor-boundary-check"', repr(str(outside)))
         try:
-            status, output = run(root, probe, 30, scratch)
+            status, output = run(root, probe, 30, scratch, agent=True)
         finally:
             outside.unlink()
+            clear_scratch()
         if status:
             raise RuntimeError(output)
-    (exchange / "READY").touch()
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        running = set()
-        while not (exchange / "STOP").exists() or running:
-            running = {future for future in running if not future.done()}
-            available = sorted(exchange.glob("*.request"))
-            for request in available[:3 - len(running)]:
-                claimed = request.with_suffix(".running")
-                request.replace(claimed)
-                running.add(pool.submit(process, claimed, scratch))
-            time.sleep(0.05)
+    (exchange / "READY-v2").touch()
+    active = None
+    while not (exchange / "STOP").exists():
+        for request in sorted(exchange.glob("*.request")):
+            claimed = request.with_suffix(".running")
+            request.replace(claimed)
+            active = process(claimed, scratch, active)
+        time.sleep(0.05)
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "command":
-        isolated_command(Path(sys.argv[2]), sys.argv[3])
+    if sys.argv[1] in {"agent", "grade"}:
+        isolated_command(Path(sys.argv[2]), sys.argv[3], sys.argv[1] == "agent")
     else:
         serve(Path(sys.argv[1]))

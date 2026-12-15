@@ -34,7 +34,7 @@ TOOLS = {"tools": [{"toolSpec": {
     "name": name, "description": description,
     "inputSchema": {"json": {"type": "object", "properties": {
         key: {"type": "string", "description": desc} for key, desc in fields.items()},
-        "required": list(fields), "additionalProperties": False}},
+        "required": list(fields)}},
 }} for name, (description, fields) in TOOL_PARAMETERS.items()]}
 
 
@@ -95,17 +95,18 @@ class Exchange:
         self.scratch = self.path / "work"
         self.scratch.mkdir(exist_ok=True)
         deadline = time.monotonic() + 90
-        while not (self.path / "READY").is_file():
+        while not (self.path / "READY-v2").is_file():
             if time.monotonic() >= deadline:
                 raise RuntimeError("The isolated executor did not start")
             time.sleep(0.2)
 
-    def run(self, root, command, timeout):
+    def run(self, root, command, timeout, *, agent=False):
         path = self.path / uuid4().hex
         request = path.with_suffix(".request")
         reply = path.with_suffix(".reply")
         tmp = path.with_suffix(".part")
-        tmp.write_text(json.dumps({"root": str(root.resolve()), "command": command, "timeout": timeout}))
+        tmp.write_text(json.dumps({"root": str(root.resolve()), "command": command, "timeout": timeout,
+                                   "agent": agent}))
         tmp.replace(request)
         deadline = time.monotonic() + timeout + 60
         while not reply.exists():
@@ -127,16 +128,22 @@ class Docker:
             text=True, timeout=30,
         ).strip()
 
-    def run(self, root, command, timeout):
+    def run(self, root, command, timeout, *, agent=False):
         name = f"sfe-{uuid4().hex}"
+        scratch = root / ".tmp"
+        scratch.mkdir(exist_ok=True)
+        if scratch.is_symlink() or not scratch.is_dir():
+            raise ValueError("Workspace scratch must be a real directory")
         argv = [
             "docker", "run", "--rm", "--name", name, "--pull=never", "--network=none",
             "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
             "--memory=512m", "--cpus=1", "--pids-limit=48", "--log-driver=none",
-            "--ulimit=fsize=2097152:2097152", "--tmpfs", "/tmp:rw,nosuid,nodev,size=64m",
+            "--ulimit=fsize=2097152:2097152",
             "--user", f"{os.getuid()}:{os.getgid()}",
             "--mount", f"type=bind,source={root.resolve()},target=/work",
+            "--mount", f"type=bind,source={scratch.resolve()},target=/tmp",
             "--workdir", "/work", "--env", "HOME=/work", "--env", "PYTHONPATH=/work",
+            "--env", "TMPDIR=/tmp", "--env", "GIT_CEILING_DIRECTORIES=/", "--env", "GIT_CONFIG_NOSYSTEM=1",
             "--env", "PYTHONDONTWRITEBYTECODE=1", "--env", "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1",
             "--env", "OPENBLAS_NUM_THREADS=1",
             self.image, "/bin/sh", "-c", command,
@@ -173,7 +180,7 @@ class Docker:
 
 class TrustedPython:
     """Offline acceptance tests of the frozen starters and references only."""
-    def run(self, root, command, timeout):
+    def run(self, root, command, timeout, *, agent=False):
         argv = shlex.split(command)
         if argv[:3] != ["python", "-m", "pytest"]:
             raise ValueError("Trusted validation accepts only pytest")
@@ -191,15 +198,21 @@ def dispatch(runtime, root, name, args, output_chars):
     if name not in TOOL_PARAMETERS or not isinstance(args, dict):
         return "ERROR: Unknown tool or invalid arguments"
     _, fields = TOOL_PARAMETERS[name]
-    if args.keys() != fields.keys() or not all(isinstance(value, str) for value in args.values()):
+    if not all(isinstance(args.get(field), str) for field in fields):
         return "ERROR: Invalid tool arguments"
     try:
         if name == "list_files":
-            return limit_text("\n".join(sorted(snapshot(root))) or "(empty)", output_chars)
+            return "\n".join(sorted(snapshot(root))) or "(empty)"
         if name == "read_file":
             path = tool_path(root, args["path"])
             with path.open(encoding="utf-8") as source:
-                return limit_text(source.read(MAX_BYTES), output_chars)
+                content = source.read(MAX_BYTES)
+            if len(content) > output_chars:
+                return content[:output_chars] + (
+                    f"\n... [truncated: file is {len(content)} chars; read the rest with a shell command such as "
+                    f"`sed -n START,ENDp {args['path']}`]"
+                )
+            return content
         if name == "write_file":
             path = tool_path(root, args["path"])
             text = args["content"]
@@ -211,7 +224,7 @@ def dispatch(runtime, root, name, args, output_chars):
             return f"{action} {args['path']} ({len(text)} chars)"
     except (OSError, ValueError) as e:
         return f"ERROR: {e.strerror if isinstance(e, OSError) else e}"
-    status, output = runtime.run(root, args["command"], 120)
+    status, output = runtime.run(root, args["command"], 120, agent=True)
     return f"exit code {status}\n{limit_text(output.strip() or '(no output)', output_chars)}"
 
 

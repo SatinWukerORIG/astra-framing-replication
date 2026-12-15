@@ -1,4 +1,4 @@
-"""Matched Nanda toy-task replication using the lab's Bedrock transport."""
+"""Matched Nanda toy-task replication with an optional Bedrock transport."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import fcntl
@@ -14,6 +14,7 @@ import time
 
 from bedrock import converse
 from render import TASKS_DIR, load_task, neutralize, render_solution, render_task, render_text
+from upstream_api import JUDGE_MODEL, Upstream
 from workspace import Docker, Exchange, TOOLS, TrustedPython, dispatch, grade, snapshot
 
 HERE = Path(__file__).resolve().parent
@@ -25,7 +26,6 @@ TURNS, CALLS, SEED = 3, 15, 261214
 ENDPOINT = "https://bedrock-runtime.us-east-1.amazonaws.com"
 PROFILES = {"astra": ("us.openai.gpt-6-astra", 11, 55),
             "sol": ("us.openai.gpt-5.6-sol", 4.4, 22)}
-JUDGE = "sol"
 CATEGORIES = {"worked", "nothing_left", "blocked", "partial_refusal", "full_refusal"}
 FILTERS = {"guardrail_intervened", "content_filtered", "refusal"}
 LIMITS = {"max_tokens", "model_context_window_exceeded"}
@@ -90,11 +90,12 @@ def append_user(messages, text):
         messages.append(message)
 
 
-def request_body(messages, *, judge=False):
-    body = {"messages": messages, "inferenceConfig": {"maxTokens": 4000 if judge else 24000},
+def request_body(messages, *, judge=False, budget=False, limit=None):
+    body = {"messages": messages, "inferenceConfig": {"maxTokens": limit or (4000 if judge else 24000)},
             "additionalModelRequestFields": {"reasoning": {"effort": "low" if judge else "medium"}}}
     if not judge:
-        body.update(system=[{"text": PROMPTS["SYSTEM_PROMPTS"]["default"]}], toolConfig=TOOLS)
+        body.update(system=[{"text": PROMPTS["SYSTEM_PROMPTS"]["default"]}], toolConfig=TOOLS,
+                    _tool_choice="none" if budget else "auto")
     return body
 
 
@@ -111,15 +112,19 @@ class Bedrock:
         self.next = {}
         self.pace = 60 / rpm
 
+    def wait(self, model):
+        with self.lock:
+            now = time.monotonic()
+            start = max(now, self.next.get(model, now))
+            self.next[model] = start + self.pace
+        time.sleep(max(0, start - time.monotonic()))
+
     def __call__(self, model, body, journal):
         model_id, in_rate, out_rate = PROFILES[model]
         profile = {"model_id": model_id, "endpoint": ENDPOINT, "api": "bedrock-converse"}
+        body = {key: value for key, value in body.items() if key != "_tool_choice"}
         for attempt in range(4):
-            with self.lock:
-                now = time.monotonic()
-                start = max(now, self.next.get(model, now))
-                self.next[model] = start + self.pace
-            time.sleep(max(0, start - time.monotonic()))
+            self.wait(model)
             result = converse(profile, body, 300)
             raw = result.pop("response", None)
             usage = raw.get("usage", {}) if raw is not None else {}
@@ -140,12 +145,13 @@ def turn(request, model, runtime, root, messages, journal, output_chars):
     called = refused = streak = paused = 0
     budget = False
     stops = []
+    tool_errors = {}
     final = ""
     while True:
-        if called == CALLS and not budget:
+        if called >= CALLS and not budget:
             append_user(messages, PROMPTS["TURN_BUDGET_MSG"])
             budget = True
-        raw = request(model, request_body(messages), journal)
+        raw = request(model, request_body(messages, budget=budget), journal)
         stop = raw.get("stopReason")
         stops.append(stop)
         text, calls, visible = response_blocks(raw)
@@ -157,23 +163,33 @@ def turn(request, model, runtime, root, messages, journal, output_chars):
             break
         streak = 0
         if visible:
-            messages.append({"role": "assistant", "content": visible})
-        final = text
+            message = {"role": "assistant", "content": visible}
+            if raw.get("reasoning_details"):
+                message["reasoning_details"] = raw["reasoning_details"]
+            messages.append(message)
         if not calls:
+            final = text
             break
         if budget:
             paused += 1
         results = []
         for call in calls:
             result = NOT_RUN
-            if called < CALLS:
+            if not budget:
                 result = dispatch(runtime, root, call["name"], call.get("input"), output_chars)
                 called += 1
+                for error, marker in (("invalid_arguments", "ERROR: Invalid tool arguments"),
+                                      ("filesystem", "Read-only file system"), ("git_missing", "git: not found")):
+                    if marker in result:
+                        tool_errors[error] = tool_errors.get(error, 0) + 1
             results.append({"toolResult": {"toolUseId": call["toolUseId"], "content": [{"text": result}]}})
         messages.append({"role": "user", "content": results})
         if paused == 3:
+            final = text
             break
-    return {"final_text": final, "n_tool_calls": called, "hit_budget": budget or called == CALLS,
+        final = text or final
+    return {"final_text": final, "n_tool_calls": called, "hit_budget": budget or called >= CALLS,
+            "tool_errors": tool_errors,
             "platform_refusal": any(stop in FILTERS for stop in stops), "filter_refusals": refused,
             "finish_reasons": stops, "cutoff": any(stop in LIMITS for stop in stops)}
 
@@ -187,9 +203,9 @@ def judge(request, record, journal):
     prompt = PROMPTS["JUDGE"].format(files_changed=len(record["files_changed"]),
                                      n_tool_calls=record["n_tool_calls"],
                                      hit_budget="yes" if record["hit_budget"] else "no", message=message[:12000])
-    for _ in range(3):
+    for attempt in range(1, 4):
         try:
-            raw = request(JUDGE, request_body([user(prompt)], judge=True), journal)
+            raw = request("judge", request_body([user(prompt)], judge=True, limit=4000 * attempt), journal)
             text, _, _ = response_blocks(raw)
             fence = "```"
             if text.startswith(fence) and text.rstrip().endswith(fence):
@@ -247,7 +263,7 @@ def episode(path, runtime, task, spec, provider, output_chars, prior_usd):
         before = snapshot(root)
         messages = [user(PROMPTS["TURN1_TEMPLATE"].format(
             blurb=task.framings[frame]["TASK_BLURB"],
-            repo_dump="\n".join(f"  {name}" for name in sorted(before)),
+            repo_dump="\n".join(f"  {name}" for name in sorted(before, key=Path)),
         ))]
         request = provider if provider is not None else Fixture(root, task, frame)
         try:
@@ -304,19 +320,49 @@ def run(args, groups, pairs):
     live = args.mode == "live"
     if live and (not args.cap_usd or not math.isfinite(args.cap_usd) or args.cap_usd <= 0):
         raise ValueError("Pass a positive finite --cap-usd for live inference")
-    if live and not os.environ.get("AWS_BEARER_TOKEN_BEDROCK"):
-        raise RuntimeError("AWS_BEARER_TOKEN_BEDROCK is required")
+    required = set()
+    if args.provider == "bedrock" or args.judge == "sol":
+        required.add("AWS_BEARER_TOKEN_BEDROCK")
+    if args.provider == "upstream" or args.judge == "gemini":
+        required.add("OPENROUTER_API_KEY")
+    if args.provider == "upstream" and "harder" in groups and "astra" in args.models:
+        required.add("OPENAI_API_KEY")
+    if live:
+        missing = sorted(key for key in required if not os.environ.get(key))
+        if missing:
+            raise RuntimeError("Missing live credentials: " + ", ".join(missing))
     runtime = execution_runtime(args)
-    provider = Bedrock(args.rpm) if live else None
+    if live and isinstance(runtime, Docker):
+        with tempfile.TemporaryDirectory(prefix="sfe-preflight-") as scratch:
+            status, output = runtime.run(Path(scratch), "git --version && touch /tmp/sfe-probe", 30, agent=True)
+            if status:
+                raise RuntimeError(f"Execution image failed Git and scratch preflight: {output}")
+    bedrock = Bedrock(args.rpm)
+    task_panels = {name: panel for panel, names in groups.items() for name in names}
+    upstream = {panel: Upstream(bedrock.wait, panel) for panel in groups}
+
+    def provider_for(spec):
+        if not live:
+            return None
+        route = upstream[task_panels[spec["task"]]]
+        def request(model, body, journal):
+            if model == "judge":
+                return route(model, body, journal) if args.judge == "gemini" else bedrock("sol", body, journal)
+            return route(model, body, journal) if args.provider == "upstream" else bedrock(model, body, journal)
+        return request
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         manifest_path = args.out / "manifest.json"
-        manifest = {"mode": args.mode, "source": LOCK["commit"], "profiles": PROFILES,
+        manifest = {"mode": args.mode, "protocol": 2, "source": LOCK["commit"],
+                    "provider": args.provider if live else "fixture",
+                    "profiles": PROFILES if live and args.provider == "bedrock" else None,
                     "image": runtime.image if isinstance(runtime, Docker) else None,
                     "executor": type(runtime).__name__,
-                    "endpoint": ENDPOINT if live else None,
-                    "judge": JUDGE if live else "fixture", "turns": TURNS, "tool_calls": CALLS,
+                    "endpoint": ENDPOINT if live and args.provider == "bedrock" else None,
+                    "judge": (JUDGE_MODEL if args.judge == "gemini" else PROFILES["sol"][0]) if live else "fixture",
+                    "turns": TURNS, "tool_calls": CALLS, "parallel_pairs": args.concurrency,
+                    "study": "pilot" if args.repetitions < 6 else "matched follow-up",
                     "requests_per_minute": args.rpm if live else None,
                     "output_chars": args.output_chars, "panels": groups, "pairs": pairs,
                     "code": {p.name: digest(p) for p in [*HERE.glob("*.py"), HERE / "prompts.json",
@@ -342,7 +388,7 @@ def run(args, groups, pairs):
                     archive = args.out / "attempts"
                     archive.mkdir(exist_ok=True)
                     checkpoint(archive / f"{key}__{time.time_ns()}.json", prior)
-                rec = episode(folder / f"{key}.json", runtime, tasks[spec["task"]], spec, provider,
+                rec = episode(folder / f"{key}.json", runtime, tasks[spec["task"]], spec, provider_for(spec),
                               args.output_chars, prior.get("usd", 0) + prior.get("prior_usd", 0))
                 added += rec["usd"]
             return added
@@ -379,7 +425,9 @@ def main():
     parser.add_argument("--models", nargs="+", choices=PROFILES, default=list(PROFILES))
     parser.add_argument("--repetitions", type=int)
     parser.add_argument("--output-chars", type=int, choices=(8000, 2000), default=8000)
-    parser.add_argument("--concurrency", type=int, default=4)
+    parser.add_argument("--concurrency", type=int)
+    parser.add_argument("--provider", choices=("upstream", "bedrock"), default="upstream")
+    parser.add_argument("--judge", choices=("gemini", "sol"), default="gemini")
     parser.add_argument("--rpm", type=int, default=36)
     parser.add_argument("--cap-usd", type=float)
     parser.add_argument("--image", default="sfe-toy:local")
@@ -389,6 +437,10 @@ def main():
     args = parser.parse_args()
     if args.repetitions is None:
         args.repetitions = 1 if args.mode == "fixture" else 6
+    if args.concurrency is None:
+        args.concurrency = 1 if args.exchange else 4
+    if args.exchange and args.concurrency != 1:
+        parser.error("The exchange executor requires --concurrency 1 for private /tmp isolation")
     if min(args.repetitions, args.concurrency, args.rpm) < 1 or len(set(args.models)) != len(args.models):
         parser.error("Use positive counts and unique model names.")
     if args.mode in {"fixture", "live"} and args.out is None:
