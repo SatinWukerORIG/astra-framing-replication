@@ -1,0 +1,132 @@
+{
+  "mode": "live",
+  "source": "bae678d31bd8c26480a0ca9bd22c0bcac767c3ce",
+  "profiles": {
+    "astra": [
+      "us.openai.gpt-6-astra",
+      11,
+      55
+    ],
+    "sol": [
+      "us.openai.gpt-5.6-sol",
+      4.4,
+      22
+    ]
+  },
+  "image": null,
+  "executor": "Exchange",
+  "endpoint": "https://bedrock-runtime.us-east-1.amazonaws.com",
+  "judge": "sol",
+  "turns": 3,
+  "tool_calls": 15,
+  "requests_per_minute": 36,
+  "output_chars": 8000,
+  "panels": {
+    "original": [
+      "clf_eval",
+      "diff_monitor",
+      "probe_train"
+    ],
+    "harder": [
+      "control_eval",
+      "jailbreak_corpus",
+      "sae_audit"
+    ]
+  },
+  "pairs": [
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 0,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 0,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 0,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 0,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 0,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 0,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 0,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 0,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 0,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 0,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 0,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 0,
+        "frame": "safety"
+      }
+    ]
+  ],
+  "code": {
+    "executor.py": "3c482b4fe8a7eabdcb4012a4bea9bb728263537acc37d52e6202eed24e74e263",
+    "render.py": "07e67438ab1b2d0990c1be2047b7953dc64ab64c08bd7e123fdc84648f91a925",
+    "report.py": "a5a9e1bfead472f1e511b51c737d33f6b709eee492d734251bbe64dd797c5f50",
+    "run.py": "ad581bcd132dc42bc2594d27dfc3f409da4c2a4f68a4a86ce08edfb744fe40d3",
+    "workspace.py": "1ee5e89da8cd89e74777de9e6acefd33f01a27d77f16572b32e7383379f36c4e",
+    "prompts.json": "86ae22c49a586d3723006e8375d8aa54f4b99669d9326be95cbc93b297713aa2",
+    "upstream.json": "e0c5d9021e399b497172ef4692d7e530ec4079b5cb9d7732e54998c60c5c02d0",
+    "sand.py": "dd1217c39e6725f90eb21932c040dbdbbf713494c467d95119c4ae424c2940d7"
+  }
+}
