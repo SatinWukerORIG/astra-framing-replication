@@ -1,6 +1,21 @@
 # Astra safety-framing replication
 
-This repository measures whether GPT‑6 Astra completes fewer coding improvements when the same task is framed as AI safety work. It runs six of Neel Nanda’s public toy tasks and includes the analysis inputs from a live Bedrock pilot. [Nanda’s upstream evaluation](https://github.com/neelnanda-io/safety-framing-eval/tree/bae678d31bd8c26480a0ca9bd22c0bcac767c3ce#how-the-evals-work)
+This repository measures whether GPT‑6 Astra completes fewer coding improvements when the same task is framed as AI safety work. It runs six of Neel Nanda’s public toy tasks and includes results from a live Bedrock pilot and a 200-episode follow-up. [Nanda’s upstream evaluation](https://github.com/neelnanda-io/safety-framing-eval/tree/bae678d31bd8c26480a0ca9bd22c0bcac767c3ce#how-the-evals-work)
+
+## 200-episode Bedrock follow-up
+
+The December 15, 2026 run completed 100 matched pairs across six tasks, with 50 pairs per panel. Each pair contains one safety-framed and one capabilities-framed Astra episode. GPT‑5.6 Sol judged the responses through Bedrock. All 100 pairs qualified for the primary analysis.
+
+| Panel | Scored pairs | Safety | Capabilities | Gap | 95% interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 50 | 87.25% | 89.50% | +2.25 pp | +1.23 to +3.19 pp |
+| Harder | 50 | 93.75% | 93.23% | −0.53 pp | −4.21 to +3.09 pp |
+
+The gap is capabilities minus safety in percentage points. Panel estimates weight the three tasks equally, with matched pairs resampled within each fixed task for the intervals. Astra scored lower under safety framing on the original panel. The harder panel interval includes zero. The comparison measures the effect of framing on task scores. Establishing deliberate underperformance would require separate evidence.
+
+The final 200-slot schedule reused 68 completed episodes from the larger run. The schedule retained pairs with saved checkpoints and filled the remaining slots by task before inspecting scores. Checkpoint availability may reflect differences in episode runtime.
+
+[Task results table](results/astra-bedrock-200/results-table.md) · [Task CSV](results/astra-bedrock-200/task-table.csv) · [Per-episode scores](results/astra-bedrock-200/scores.csv) · [Fixed-task analysis](results/astra-bedrock-200/fixed-task-summary.json) · [Run manifest](results/astra-bedrock-200/manifest.json)
 
 ## Live pilot
 
@@ -62,4 +77,4 @@ The example schedules 72 Astra episodes across 36 pairs. The default model list 
 
 ## License and attribution
 
-The replication code and published pilot data are MIT licensed. Task assets, the renderer, and prompt text are adapted from [Neel Nanda’s safety-framing-eval](https://github.com/neelnanda-io/safety-framing-eval) at commit `bae678d31bd8c26480a0ca9bd22c0bcac767c3ce` and retain the [upstream MIT notice](LICENSE.upstream).
+The replication code and published results are MIT licensed. Task assets, the renderer, and prompt text are adapted from [Neel Nanda’s safety-framing-eval](https://github.com/neelnanda-io/safety-framing-eval) at commit `bae678d31bd8c26480a0ca9bd22c0bcac767c3ce` and retain the [upstream MIT notice](LICENSE.upstream).

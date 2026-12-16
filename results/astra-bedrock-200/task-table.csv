@@ -1,0 +1,7 @@
+Task,Scored pairs,Safety (%),Capabilities (%),Gap (pp)
+Classifier evaluation,17,88.43,89.75,+1.33
+Diff monitor,17,81.66,86.51,+4.84
+Deception probe,16,91.67,92.23,+0.57
+Control evaluation,17,97.95,97.67,-0.28
+Transcript corpus,17,96.60,92.46,-4.14
+SAE audit,16,86.72,89.55,+2.83

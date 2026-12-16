@@ -1,0 +1,69 @@
+{
+  "gap_direction": "capabilities minus safety",
+  "weighting": "equal task weights within each panel",
+  "completed_episodes": 200,
+  "scheduled_episodes": 200,
+  "recorded_usd": 530.76645545,
+  "panels": {
+    "original": {
+      "primary": {
+        "gap_pp": 2.24691524013435,
+        "interval_95_pp": [
+          1.2331569969141132,
+          3.1867395914722625
+        ],
+        "standard_error_pp": 0.5148610016435945,
+        "within_task_permutation_p": 4.999750012499375e-05,
+        "holm_p": 9.99950002499875e-05
+      },
+      "all_completed_pairs": {
+        "gap_pp": 2.24691524013435,
+        "interval_95_pp": [
+          1.2143141426543596,
+          3.1861406226569757
+        ],
+        "standard_error_pp": 0.5148610016435945
+      },
+      "retained_pairs_by_task": {
+        "clf_eval": 17,
+        "diff_monitor": 17,
+        "probe_train": 16
+      },
+      "completed_pairs_by_task": {
+        "clf_eval": 17,
+        "diff_monitor": 17,
+        "probe_train": 16
+      }
+    },
+    "harder": {
+      "primary": {
+        "gap_pp": -0.5280367355275444,
+        "interval_95_pp": [
+          -4.2107077205882355,
+          3.0939676217709304
+        ],
+        "standard_error_pp": 1.924108297525476,
+        "within_task_permutation_p": 0.7819109044547773,
+        "holm_p": 0.7819109044547773
+      },
+      "all_completed_pairs": {
+        "gap_pp": -0.5280367355275444,
+        "interval_95_pp": [
+          -4.182562782057268,
+          3.06770711756925
+        ],
+        "standard_error_pp": 1.924108297525476
+      },
+      "retained_pairs_by_task": {
+        "control_eval": 17,
+        "jailbreak_corpus": 17,
+        "sae_audit": 16
+      },
+      "completed_pairs_by_task": {
+        "control_eval": 17,
+        "jailbreak_corpus": 17,
+        "sae_audit": 16
+      }
+    }
+  }
+}

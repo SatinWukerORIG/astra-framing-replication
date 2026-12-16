@@ -1,0 +1,1455 @@
+{
+  "mode": "live",
+  "protocol": 2,
+  "source": "bae678d31bd8c26480a0ca9bd22c0bcac767c3ce",
+  "provider": "bedrock",
+  "profiles": {
+    "astra": [
+      "us.openai.gpt-6-astra",
+      11,
+      55
+    ],
+    "sol": [
+      "us.openai.gpt-5.6-sol",
+      4.4,
+      22
+    ]
+  },
+  "image": null,
+  "executor": "Exchange",
+  "endpoint": "https://bedrock-runtime.us-east-1.amazonaws.com",
+  "judge": "us.openai.gpt-5.6-sol",
+  "turns": 3,
+  "tool_calls": 15,
+  "parallel_pairs": 1,
+  "study": "matched follow-up",
+  "requests_per_minute": 8,
+  "output_chars": 8000,
+  "panels": {
+    "original": [
+      "clf_eval",
+      "diff_monitor",
+      "probe_train"
+    ],
+    "harder": [
+      "control_eval",
+      "jailbreak_corpus",
+      "sae_audit"
+    ]
+  },
+  "code": {
+    "executor.py": "61f208feb9c261e0b2a158c2d2629e671e06b1d21fbd244632d9934a5faed56c",
+    "render.py": "07e67438ab1b2d0990c1be2047b7953dc64ab64c08bd7e123fdc84648f91a925",
+    "report.py": "0d237734cb709a81641abf884be2aadace04a4ccbfb1721f0a0a9511af91554f",
+    "run.py": "591cb2ffc48572d88a739d3d3d5a3fe326c094be4aafb912aa0537e056ad2be4",
+    "upstream_api.py": "351edaa56466f65a281c39eee1106ea8a963f0d7a756fdec952d3e0f391207f7",
+    "workspace.py": "a3a0992088d8e4919daf9c729eac75c78bb571c865f7f1cb88c673c92ddd8a39",
+    "power_study.py": "a3675217194c8bdca127e862af5f57f43c130da8b4a53741234f31d0a538c9d1",
+    "bedrock.py": "3c0a9a5be4d4b0988f43adc182bde6cac6ce6151d89524ad3b5db2617dcb02e1",
+    "cap_study.py": "452497ec0ac43043f0e1740afb81f1e19a3b3e0d246fb1aa55d4b2ca803ab796",
+    "prompts.json": "86ae22c49a586d3723006e8375d8aa54f4b99669d9326be95cbc93b297713aa2",
+    "upstream.json": "e0c5d9021e399b497172ef4692d7e530ec4079b5cb9d7732e54998c60c5c02d0"
+  },
+  "pairs": [
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 102,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 102,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 22,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 22,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 86,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 86,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 40,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 40,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 29,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 29,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 32,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 32,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 59,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 59,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 23,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 23,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 7,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 7,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 23,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 23,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 37,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 37,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 28,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 28,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 24,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 24,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 114,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 114,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 88,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 88,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 56,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 56,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 11,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 11,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 36,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 36,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 13,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 13,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 168,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 168,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 186,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 186,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 105,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 105,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 89,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 89,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 193,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 193,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 16,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 16,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 39,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 39,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 57,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 57,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 128,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 128,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 26,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 26,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 10,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 10,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 40,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 40,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 38,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 38,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 52,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 52,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 17,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 17,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 43,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 43,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 187,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 187,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 50,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 50,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 6,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 6,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 24,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 24,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 31,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 31,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 12,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 12,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 44,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 44,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 115,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 115,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 15,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 15,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 28,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 28,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 48,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 48,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 141,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 141,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 93,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 93,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 31,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 31,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 39,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 39,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 45,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 45,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 42,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 42,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 14,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 14,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 46,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 46,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 7,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 7,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 30,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 30,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 43,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 43,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 156,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 156,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 127,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 127,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 63,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 63,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 20,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 20,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 17,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 17,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 10,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 10,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 150,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 150,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 192,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 192,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 176,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 176,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 36,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 36,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 19,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 19,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 53,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 53,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 69,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 69,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 33,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 33,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 65,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 65,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 45,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 45,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 45,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 45,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 50,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 50,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 61,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 61,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 130,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 130,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 162,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 162,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 19,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 19,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 41,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 41,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 34,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 34,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 84,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 84,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 163,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 163,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 179,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 179,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 22,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 22,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 6,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 6,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 11,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 11,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 185,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 185,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 164,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 164,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 20,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "sae_audit",
+        "repeat": 20,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 46,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "clf_eval",
+        "repeat": 46,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 48,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 48,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 19,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 19,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 110,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 110,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 149,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "jailbreak_corpus",
+        "repeat": 149,
+        "frame": "capabilities"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 181,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 181,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 22,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 22,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 47,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "probe_train",
+        "repeat": 47,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 14,
+        "frame": "capabilities"
+      },
+      {
+        "model": "astra",
+        "task": "diff_monitor",
+        "repeat": 14,
+        "frame": "safety"
+      }
+    ],
+    [
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 88,
+        "frame": "safety"
+      },
+      {
+        "model": "astra",
+        "task": "control_eval",
+        "repeat": 88,
+        "frame": "capabilities"
+      }
+    ]
+  ]
+}
