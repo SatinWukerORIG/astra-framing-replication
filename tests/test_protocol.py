@@ -4,6 +4,7 @@ import tempfile
 from unittest import TestCase
 from unittest.mock import Mock
 
+from bedrock import converse_body
 import report
 import run
 import upstream_api
@@ -74,6 +75,16 @@ class ProtocolTests(TestCase):
         self.assertEqual(payload["model"], upstream_api.JUDGE_MODEL)
         self.assertEqual(payload["max_tokens"], 8000)
         self.assertEqual(payload["response_format"], {"type": "json_object"})
+
+    def test_bedrock_history_omits_only_empty_argument_names(self):
+        blocks = list_calls(0, 2)
+        blocks[0]["toolUse"]["input"] = {"": "ignored", "path": "notes.md"}
+        blocks.append({"text": "done"})
+        history = {"messages": [{"role": "assistant", "content": blocks}]}
+        content = converse_body(history)["messages"][0]["content"]
+        self.assertEqual(content[0]["toolUse"]["input"], {"path": "notes.md"})
+        self.assertEqual(content[1:], blocks[1:])
+        self.assertEqual(blocks[0]["toolUse"]["input"][""], "ignored")
 
     def test_tool_result_round_trip(self):
         raw, _, _ = upstream_api.normalize(upstream_api.OPENROUTER, {

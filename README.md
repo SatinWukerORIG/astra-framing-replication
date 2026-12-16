@@ -54,6 +54,7 @@ Use Python 3.11.
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
+python -m pytest -q tests
 python report.py results/astra-pilot
 python run.py validate
 python run.py fixture --out runs/fixture
@@ -74,6 +75,27 @@ python report.py runs/astra-followup
 ```
 
 The example schedules 72 Astra episodes across 36 pairs. The default model list also includes GPT‑5.6 Sol as a control. Use `--repetitions 1` for a pilot. The spend limit applies to new pairs and in-flight pairs can take the total above it. Reuse the same run directory and plan with a higher cumulative spending limit to resume a partial run. The analyzer writes `scores.csv` and `summary.json` from the manifest and episode records.
+
+## Run the 200-episode Bedrock study on Kubernetes
+
+The [capped scheduler](cap_study.py) assigns 100 pairs to 16 indexed workers. The [study runner](power_study.py) uses Astra and the Sol judge through Bedrock, and writes the aggregate report after every worker finishes. Each worker validates the six pinned tasks and uses a separate executor with private scratch space. The executor requires Linux Landlock ABI 3 or later. Schedule on nodes that support Landlock and can mount your shared results volume.
+
+Before applying the [job template](deploy/bedrock-200-job.yaml), provision a ReadWriteMany PVC named `astra-bedrock-results` and a Secret named `astra-bedrock-credentials` with the key `AWS_BEARER_TOKEN_BEDROCK` in the target namespace. Run the commands from the repository root with that namespace selected. If you reuse the PVC, choose a fresh output directory in the job template for each independent run.
+
+```sh
+bundle_dir=$(mktemp -d)
+printf '{}\n' > "$bundle_dir/cap-inventory.json"
+python3 cap_study.py plan --inventory "$bundle_dir/cap-inventory.json" > "$bundle_dir/cap-plan.json"
+tar --exclude __pycache__ -czf "$bundle_dir/runtime.tgz" *.py prompts.json upstream.json tasks \
+  -C "$bundle_dir" cap-inventory.json cap-plan.json
+kubectl create configmap astra-bedrock-200 --from-file="runtime.tgz=$bundle_dir/runtime.tgz"
+kubectl apply -f deploy/bedrock-200-job.yaml
+kubectl patch job astra-bedrock-200 --type=merge -p '{"spec":{"suspend":false}}'
+```
+
+The job starts suspended so you can review it before enabling live inference. Final summaries and scores appear under `/results/bedrock-200/analysis` on the mounted PVC. Keep the bundle and plan for retries. Resume an interrupted job against the same directory with the same bundle, plan, and runtime.
+
+The empty checkpoint inventory in the example starts a fresh 200-episode experiment. To reconstruct the published study's exact schedule offline, pass the [historical checkpoint inventory](results/astra-bedrock-200/checkpoint-inventory.json) to `cap_study.py plan --inventory`. Resuming the historical run also requires the corresponding source checkpoints in the sibling directory `bedrock-power-v5/worker-NN/episodes` on the results volume. The published inventory records worker directories, completion flags, and checksums.
 
 ## License and attribution
 

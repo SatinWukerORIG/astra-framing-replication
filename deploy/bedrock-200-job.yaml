@@ -1,0 +1,96 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: astra-bedrock-200
+spec:
+  completionMode: Indexed
+  completions: 16
+  parallelism: 16
+  backoffLimitPerIndex: 2
+  suspend: true
+  ttlSecondsAfterFinished: 172800
+  activeDeadlineSeconds: 54000
+  template:
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      restartPolicy: Never
+      initContainers:
+        - name: stage
+          image: &python docker.io/library/python@sha256:44a0a52367a650db49c0a09d2ecf3abf3940061538a3ec6ae456ba251bd3b149
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              tar --no-same-owner -xzf /config/runtime.tgz -C /bundle
+              python -m venv /deps
+              /deps/bin/pip install --disable-pip-version-check --timeout 20 --retries 2 --no-cache-dir pytest==8.4.2 numpy==2.0.2
+          env:
+            - {name: TMPDIR, value: /scratch}
+          resources:
+            requests: {cpu: 500m, memory: 384Mi, ephemeral-storage: 384Mi}
+            limits: {cpu: 500m, memory: 384Mi, ephemeral-storage: 384Mi}
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+            readOnlyRootFilesystem: true
+            seccompProfile: {type: RuntimeDefault}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: bundle, mountPath: /bundle}
+            - {name: deps, mountPath: /deps}
+            - {name: scratch, mountPath: /scratch}
+      containers:
+        - name: runner
+          image: *python
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              trap 'touch /exchange/STOP' EXIT
+              umask 077
+              cd /bundle
+              python run.py validate --exchange /exchange
+              python cap_study.py worker \
+                --index "$JOB_COMPLETION_INDEX" --exchange /exchange \
+                --inventory /bundle/cap-inventory.json --plan /bundle/cap-plan.json --out /results/bedrock-200
+          env:
+            - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+            - name: AWS_BEARER_TOKEN_BEDROCK
+              valueFrom:
+                secretKeyRef: {name: astra-bedrock-credentials, key: AWS_BEARER_TOKEN_BEDROCK}
+          resources:
+            requests: {cpu: 500m, memory: 256Mi, ephemeral-storage: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi, ephemeral-storage: 64Mi}
+          securityContext: *restricted
+          volumeMounts:
+            - {name: bundle, mountPath: /bundle, readOnly: true}
+            - {name: exchange, mountPath: /exchange}
+            - {name: results, mountPath: /results}
+        - name: executor
+          image: *python
+          command: ["python", "/bundle/executor.py", "/exchange"]
+          env:
+            - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+          resources:
+            requests: {cpu: "1", memory: 512Mi, ephemeral-storage: 64Mi}
+            limits: {cpu: "1", memory: 512Mi, ephemeral-storage: 64Mi}
+          securityContext: *restricted
+          volumeMounts:
+            - {name: bundle, mountPath: /bundle, readOnly: true}
+            - {name: deps, mountPath: /deps, readOnly: true}
+            - {name: exchange, mountPath: /exchange}
+            - {name: agent-tmp, mountPath: /tmp}
+      volumes:
+        - name: config
+          configMap: {name: astra-bedrock-200}
+        - name: bundle
+          emptyDir: {sizeLimit: 4Mi}
+        - name: deps
+          emptyDir: {sizeLimit: 192Mi}
+        - name: scratch
+          emptyDir: {sizeLimit: 128Mi}
+        - name: exchange
+          emptyDir: {medium: Memory, sizeLimit: 96Mi}
+        - name: results
+          persistentVolumeClaim: {claimName: astra-bedrock-results}
+        - name: agent-tmp
+          emptyDir: {medium: Memory, sizeLimit: 64Mi}

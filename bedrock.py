@@ -12,13 +12,28 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def converse_body(body):
+    """Keep Bedrock's tool history free of empty document member names."""
+    messages = []
+    for message in body["messages"]:
+        content = []
+        for block in message["content"]:
+            call = block.get("toolUse")
+            if call is not None and isinstance(call.get("input"), dict) and "" in call["input"]:
+                arguments = {key: value for key, value in call["input"].items() if key}
+                block = {**block, "toolUse": {**call, "input": arguments}}
+            content.append(block)
+        messages.append({**message, "content": content})
+    return {**body, "messages": messages}
+
+
 def converse(model, body, timeout):
     endpoint = model["endpoint"].rstrip("/")
     url = f"{endpoint}/model/{quote(model['model_id'], safe='')}/converse"
     if urlparse(url).scheme != "https" or model["api"] != "bedrock-converse":
         raise ValueError("Use an HTTPS Bedrock Converse endpoint")
     request = urllib.request.Request(
-        url, data=json.dumps(body).encode(), headers={
+        url, data=json.dumps(converse_body(body)).encode(), headers={
             "Authorization": "Bearer " + os.environ["AWS_BEARER_TOKEN_BEDROCK"],
             "Content-Type": "application/json",
         },

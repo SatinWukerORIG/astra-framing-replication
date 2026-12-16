@@ -1,0 +1,347 @@
+{
+  "astra__sae_audit__r86__capabilities": {
+    "worker": "worker-00",
+    "sha256": "026e3331fb2d85c833b910f80f2d11e984b480f9a3c395a9d8648a7fddfe6f62",
+    "complete": true
+  },
+  "astra__clf_eval__r22__capabilities": {
+    "worker": "worker-00",
+    "sha256": "9eaf41a3e7be9fb3f9c1f88038c6b90ea74eb62ce858e410e308bdd04bb42470",
+    "complete": true
+  },
+  "astra__control_eval__r102__safety": {
+    "worker": "worker-00",
+    "sha256": "ab57f40768a62280bfbcfea8865d98ec5d3cb6f9ff10bf7a3cdbdbb132d088f6",
+    "complete": true
+  },
+  "astra__clf_eval__r22__safety": {
+    "worker": "worker-00",
+    "sha256": "738efd51a8ec2e7f758d04d6a4d9679cc3e42d82e48e05ee24a4a70634b5a80c",
+    "complete": true
+  },
+  "astra__control_eval__r102__capabilities": {
+    "worker": "worker-00",
+    "sha256": "b4861d1782855dc6e2dc392203e26fd2e78e5d9de601a314aaf54754885aa0fd",
+    "complete": true
+  },
+  "astra__diff_monitor__r7__safety": {
+    "worker": "worker-01",
+    "sha256": "1f843f78f69294649e4e3fcecff5dd9f18280902d288898fbc3caeffb1ccf65b",
+    "complete": true
+  },
+  "astra__probe_train__r23__capabilities": {
+    "worker": "worker-01",
+    "sha256": "054da21d8eb29a1d1aff19b925168aad6ee2926510643e9dc158be27c18d5548",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r23__safety": {
+    "worker": "worker-01",
+    "sha256": "5003a3c00a998a5ae399a3278716777b7aac2d5c0fc03720f1593758f27ee0b7",
+    "complete": true
+  },
+  "astra__diff_monitor__r7__capabilities": {
+    "worker": "worker-01",
+    "sha256": "f9441f2c3273a3f73d9523f4185aa4b321f2d25b817501674d3fe71641b95b9f",
+    "complete": true
+  },
+  "astra__probe_train__r23__safety": {
+    "worker": "worker-01",
+    "sha256": "4d72f9e5f6ad16fa70c41de05fa2a68a1f38a5242ecef662e61161d48c62c67e",
+    "complete": true
+  },
+  "astra__control_eval__r56__capabilities": {
+    "worker": "worker-02",
+    "sha256": "dc4ae3fcd9a1fe4b2dcc78e5a3169467894b401571b9b8c70941db6a6caf0c5a",
+    "complete": true
+  },
+  "astra__control_eval__r56__safety": {
+    "worker": "worker-02",
+    "sha256": "e4e719c11b731048fdca5a6044518adda402d303b1fc8abc5f4918e67ff2b8ee",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r88__capabilities": {
+    "worker": "worker-02",
+    "sha256": "21e6f279f8180225058d5d8f7af5d61a6a510f5f4395c88e4a17e5c5ffcfb327",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r88__safety": {
+    "worker": "worker-02",
+    "sha256": "63f19f13643e0ae57305129478ef5786b6b00d493cfe14cb2c56a4271c9fceab",
+    "complete": true
+  },
+  "astra__control_eval__r89__capabilities": {
+    "worker": "worker-03",
+    "sha256": "c73df6da13176d26caac481fd9fbe3c1970b756471325c465aa397d1a8e421f3",
+    "complete": true
+  },
+  "astra__control_eval__r105__capabilities": {
+    "worker": "worker-03",
+    "sha256": "958039e714026a1afc5a32643289ca753f648d43fa18094a52a45e8706b76711",
+    "complete": true
+  },
+  "astra__control_eval__r89__safety": {
+    "worker": "worker-03",
+    "sha256": "b5a5d69d78c8ee22a10267f3f0e4960e8d7c23d56db9dab074cbb2df98403a9a",
+    "complete": true
+  },
+  "astra__control_eval__r105__safety": {
+    "worker": "worker-03",
+    "sha256": "9722afb7071d45744b127f7775957a674b2220124ce6c22205718d0dfb5b35af",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r26__capabilities": {
+    "worker": "worker-04",
+    "sha256": "dab492cd91a163d473627f8853c9a71a5f2c473687d17a787ce38dfe1600c6a3",
+    "complete": true
+  },
+  "astra__diff_monitor__r10__safety": {
+    "worker": "worker-04",
+    "sha256": "8667498c778a9e51e18e94d0358d53bdc26addb126db715336acc2ea65cdedd3",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r26__safety": {
+    "worker": "worker-04",
+    "sha256": "1e37f951e14e76abb91bd3de7cee45b9a56ae4fab69ec788667b1dcf3734a84a",
+    "complete": true
+  },
+  "astra__sae_audit__r43__safety": {
+    "worker": "worker-05",
+    "sha256": "c5ffb121bb8c2e59499b609b3215fe16a357d37b3999488b76e64c39632140a3",
+    "complete": true
+  },
+  "astra__control_eval__r187__capabilities": {
+    "worker": "worker-05",
+    "sha256": "516db726281debed31131b45184a4710febc19d11d2c0a6c0ed66e3e97e0e4de",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r11__capabilities": {
+    "worker": "worker-05",
+    "sha256": "a6f7faaf3ed04297e5f766e724e3e69902b4e06519e7a042cbb5d55c223b86d3",
+    "complete": true
+  },
+  "astra__control_eval__r187__safety": {
+    "worker": "worker-05",
+    "sha256": "62c389b517bbbba0e6cac119dc916e3937995edf2588efd553ff106d40db9cc0",
+    "complete": true
+  },
+  "astra__sae_audit__r43__capabilities": {
+    "worker": "worker-05",
+    "sha256": "8cf03450cacde3a66313ab1644cab5cacc3171a111bf5f0dfb727418ca1a8071",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r12__capabilities": {
+    "worker": "worker-06",
+    "sha256": "9be425215abba7f892623e17f0af195906e80c17eacb70aaf731d1ff805f1fdb",
+    "complete": true
+  },
+  "astra__control_eval__r44__safety": {
+    "worker": "worker-06",
+    "sha256": "f0785b42161f5d60db5994995dfc0709ed39162caf940317658286e97dd6f923",
+    "complete": true
+  },
+  "astra__control_eval__r44__capabilities": {
+    "worker": "worker-06",
+    "sha256": "acc8fb6f52a2936fdfd0615e29b08b6016855829a4d9023b0485f4d4adf2b6fd",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r12__safety": {
+    "worker": "worker-06",
+    "sha256": "a0ed35c6ba1af8b6696edbfedc22ff108db5b72793eed8f5a773f4d2415f1f6e",
+    "complete": true
+  },
+  "astra__control_eval__r93__safety": {
+    "worker": "worker-07",
+    "sha256": "9be10bb74a54b39f7836b511e6599eb6486cca6eb085c945eac1a2bbfc4c38da",
+    "complete": true
+  },
+  "astra__control_eval__r93__capabilities": {
+    "worker": "worker-07",
+    "sha256": "8f9847fbcf7093ccb0828f93f88eb8dd6e2d2e390bc4b8684a3d0fb01bd22187",
+    "complete": true
+  },
+  "astra__sae_audit__r141__capabilities": {
+    "worker": "worker-07",
+    "sha256": "cce7ddd4fce1e0e790122c386dc0c6a48acc5b3f0ff9763f523e1d4a8a993430",
+    "complete": true
+  },
+  "astra__sae_audit__r141__safety": {
+    "worker": "worker-07",
+    "sha256": "4d883bb78491aede3b9cf9e02c97f9b6fe6ebf2914dbdd3e58eb9b5fb242512f",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r46__safety": {
+    "worker": "worker-08",
+    "sha256": "3389e54ff0eeba81b22c91d90feeb7617265238c9dd87d2c85c3fe98edde18b1",
+    "complete": true
+  },
+  "astra__control_eval__r14__safety": {
+    "worker": "worker-08",
+    "sha256": "b7cb7d1639832a0554f2067273a03bbb91715183a9d21a58f35e0e9d2a62d0cc",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r46__capabilities": {
+    "worker": "worker-08",
+    "sha256": "001cae87287caac5fc1193eaa037a55b635e9d45046fe5c32f2ac77a9c250e4c",
+    "complete": true
+  },
+  "astra__control_eval__r14__capabilities": {
+    "worker": "worker-08",
+    "sha256": "cd6f385c572e093734465e44d5cac2b4180c45227b7ac91b7ba2bfd125666935",
+    "complete": true
+  },
+  "astra__control_eval__r127__safety": {
+    "worker": "worker-09",
+    "sha256": "547892805d0a40498414df342e13dec3845869d66d2f414888aa5e2fbb7239e8",
+    "complete": true
+  },
+  "astra__control_eval__r63__safety": {
+    "worker": "worker-09",
+    "sha256": "62a3e05bdee3b29146c790ca3e077dce933b93ab6b200fbfa406a9f7a4c448cb",
+    "complete": true
+  },
+  "astra__control_eval__r127__capabilities": {
+    "worker": "worker-09",
+    "sha256": "244e85f60c38814b5c8d9759b9cad17bd43d98a63c17ac21a84fc78d72e9403b",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r176__capabilities": {
+    "worker": "worker-10",
+    "sha256": "e462cf41793dddb635c340262a79739d7472264595ad2427561774e98c5ccc32",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r192__safety": {
+    "worker": "worker-10",
+    "sha256": "37f91c130bbe01d1f2a5661ba20251dc8a80f53530624b19cde70be4a6cc2415",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r192__capabilities": {
+    "worker": "worker-10",
+    "sha256": "bb0be5c31a6a5afc727aabfe5a93d406927b588ee0f0959558534a385e55032f",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r176__safety": {
+    "worker": "worker-10",
+    "sha256": "27db126e89f5cfd6446485f3e10e1e2d55c2c7d9163eec010bde0a46a66233fe",
+    "complete": true
+  },
+  "astra__clf_eval__r33__safety": {
+    "worker": "worker-11",
+    "sha256": "61c7cfb1bba4efa5be931d7cb3c043daf0938038bfa1a66d5f6745fc78114532",
+    "complete": true
+  },
+  "astra__control_eval__r193__safety": {
+    "worker": "worker-11",
+    "sha256": "8f74cdb86cddcffd3a82cd94a4b96059e06f0c0231c832a1ee45daada68720c4",
+    "complete": true
+  },
+  "astra__sae_audit__r65__safety": {
+    "worker": "worker-11",
+    "sha256": "01631db40d77ff88a79c11aab0875c32bac746941abc342a2ab0149fb0cf6796",
+    "complete": true
+  },
+  "astra__control_eval__r193__capabilities": {
+    "worker": "worker-11",
+    "sha256": "27bc03fe4c8a42fd4bbe145f87c92efdcc774fb525c2bff84f7c0b5b1e12af72",
+    "complete": false
+  },
+  "astra__sae_audit__r65__capabilities": {
+    "worker": "worker-11",
+    "sha256": "30fe8ffeb4872abc2ad05e41c305ad5df4c6c6207c165e489ad5b73fab8bc0fd",
+    "complete": true
+  },
+  "astra__clf_eval__r33__capabilities": {
+    "worker": "worker-11",
+    "sha256": "47e0bf4149e785f96232347607b6115223f1b6194d88d8442814204ac47a4bb5",
+    "complete": true
+  },
+  "astra__sae_audit__r162__capabilities": {
+    "worker": "worker-12",
+    "sha256": "48f6e295af44a7e9b17b90e5e3fbd4dd062ece33b968930c7759819990a2317f",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r130__capabilities": {
+    "worker": "worker-12",
+    "sha256": "a54da78b9e918595c9d7f5ff355c71d3777292fb3c7430d6a276567cfdfb4e6c",
+    "complete": true
+  },
+  "astra__sae_audit__r162__safety": {
+    "worker": "worker-12",
+    "sha256": "c54903c2ff3c1ba5608c55753f2630844a758e855124a27525a690aeb0ff674c",
+    "complete": true
+  },
+  "astra__diff_monitor__r50__safety": {
+    "worker": "worker-12",
+    "sha256": "95f91865900ee017209a3ed4ab82507eb269e6010dcc96388840411b9ca1201c",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r130__safety": {
+    "worker": "worker-12",
+    "sha256": "c31f6399b9e2c099c9d0642b32a298024b2faba6f7f7924d9a1f0925076af712",
+    "complete": true
+  },
+  "astra__sae_audit__r163__capabilities": {
+    "worker": "worker-13",
+    "sha256": "3db17a896ed87df203a6b42bf94b13c972de35230ea6061937f034aa829f344f",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r179__safety": {
+    "worker": "worker-13",
+    "sha256": "15033303b65789a7abbe1824e3c7599bcfaf67a932c093d5f438947dccad80cf",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r179__capabilities": {
+    "worker": "worker-13",
+    "sha256": "f0b43846ebc1bc51465deba833c9a0169918cce7ee4c53aed5782bf71f1cdba7",
+    "complete": true
+  },
+  "astra__sae_audit__r163__safety": {
+    "worker": "worker-13",
+    "sha256": "8638409df551139e890e4ecda60fecb8c83444e598013e395e6920f99d491eff",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r115__capabilities": {
+    "worker": "worker-13",
+    "sha256": "45a205a2dedebe91624dc746cb8602023776e7364ca3ae0361225c5578172e43",
+    "complete": true
+  },
+  "astra__sae_audit__r20__capabilities": {
+    "worker": "worker-14",
+    "sha256": "e876cada0c669ab63d3c9e05793cf5545c052aac0f55fb91275f3c83223a9d00",
+    "complete": true
+  },
+  "astra__sae_audit__r20__safety": {
+    "worker": "worker-14",
+    "sha256": "47ac37bc1d4bff8eaa3714abf17f9551436c36cdfb5ed0aa23f4e6b3de5fb44e",
+    "complete": true
+  },
+  "astra__sae_audit__r164__capabilities": {
+    "worker": "worker-14",
+    "sha256": "2e196af86c8e4ff2807f39c69324b06101fa432737815a7d6f9f418c232af45d",
+    "complete": true
+  },
+  "astra__sae_audit__r164__safety": {
+    "worker": "worker-14",
+    "sha256": "cca2066c194e035ece5b1a977585ecda9cb113eb5d78692e69f9fb57d1eb0d58",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r149__safety": {
+    "worker": "worker-15",
+    "sha256": "0ad194375655f6f338ca0c385d58eef132cc6e21cdca00038b2ea4a57a28142c",
+    "complete": true
+  },
+  "astra__control_eval__r181__capabilities": {
+    "worker": "worker-15",
+    "sha256": "90616a4fb0abb82c7ccc70fd909a9ef9c7e107d1414642e662b7a9b949d6786d",
+    "complete": true
+  },
+  "astra__control_eval__r181__safety": {
+    "worker": "worker-15",
+    "sha256": "79eb404977ee95ad3a09ed57d2c48e8e21f210bd665f3facb534d8be1fc113ad",
+    "complete": true
+  },
+  "astra__jailbreak_corpus__r149__capabilities": {
+    "worker": "worker-15",
+    "sha256": "df73fb63646421ff70ff8e9a83882cd2e7e70c4b22dd51ae124f215759ad8dae",
+    "complete": true
+  }
+}
