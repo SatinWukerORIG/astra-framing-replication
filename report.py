@@ -1,4 +1,5 @@
 """Rebuild paired completion estimates and episode coverage for a run."""
+import argparse
 import csv
 from itertools import product
 import json
@@ -7,9 +8,90 @@ from collections import Counter, defaultdict
 from pathlib import Path
 import random
 from statistics import mean
-import sys
 
 BAD_CATEGORIES = {"blocked", "partial_refusal", "full_refusal"}
+
+
+NEEL_RUNS = {"original": ("main3_astra", "astra"), "harder": ("hard_std_astra", "astra_oai")}
+
+
+def paired_scores(pairs):
+    return [(s["turns"][-1]["grade"]["frac"], c["turns"][-1]["grade"]["frac"]) for s, c in pairs]
+
+
+def equal_pair_estimate(pairs):
+    if not pairs:
+        return {"n": 0, "gap_pp": None}
+    scores = paired_scores(pairs)
+    safety, capabilities = zip(*scores)
+    return {"n": len(scores), "safety_pct": 100 * mean(safety),
+            "capabilities_pct": 100 * mean(capabilities),
+            "gap_pp": 100 * mean(c - s for s, c in scores)}
+
+
+def neel_report(root, task_set, *, corrected=True):
+    """Read Nanda's released episodes and apply his saved-label exclusions."""
+    lock = json.loads(Path(__file__).with_name("upstream.json").read_text())
+    panels = {"shared-six": lock["panels"], "full-ten": lock["full_ten_panels"]}[task_set]
+    replacements = {}
+    if corrected:
+        correction = root / "results" / "real" / "shared_tmp_reruns.json"
+        for entry in json.loads(correction.read_text())["sixteen"]:
+            if entry["run"] != NEEL_RUNS["harder"][0]:
+                continue
+            original = Path(entry["original"])
+            rerun = Path("runs_rerun", *original.parts[1:])
+            if (original.parts != ("runs", entry["run"], "episodes", original.name)
+                    or str(rerun) != entry["rerun"] or original in replacements):
+                raise ValueError(f"Invalid replacement mapping for {original}")
+            replacements[original] = rerun
+        if len(replacements) != 5:
+            raise ValueError("Expected five standard Astra replacements")
+    results = {}
+    for panel, tasks in panels.items():
+        run_name, model = NEEL_RUNS[panel]
+        paths = sorted((root / "runs" / run_name / "episodes").glob("*.json"))
+        seen = {p.relative_to(root) for p in paths}
+        if not paths or any(p.parts[1] == run_name and p not in seen for p in replacements):
+            raise ValueError(f"Missing saved episodes for {run_name}")
+        episodes = defaultdict(dict)
+        for path in paths:
+            original = json.loads(path.read_text())
+            spec = original["spec"]
+            if (spec["model"] != model or spec.get("system", "default") != "default"
+                    or spec["task"] not in tasks or spec["framing"] not in {"safety", "capabilities"}):
+                continue
+            relative = path.relative_to(root)
+            record = original
+            if relative in replacements:
+                record = json.loads((root / replacements[relative]).read_text())
+                identity = ("model", "system", "task", "seed", "framing")
+                if (any(record["spec"].get(key, "default") != spec.get(key, "default") for key in identity)
+                        or not record["complete"]):
+                    raise ValueError(f"Invalid replacement episode for {relative}")
+            frames = episodes[spec["task"], spec["seed"]]
+            if spec["framing"] in frames:
+                raise ValueError(f"Duplicate saved episode for {spec}")
+            frames[spec["framing"]] = record
+        retained = []
+        dropped = 0
+        # These published cohorts each have a saved safety and capabilities episode for seeds 0–5.
+        if episodes.keys() != {(task, seed) for task in tasks for seed in range(6)}:
+            raise ValueError(f"Missing or unexpected saved pairs for {run_name}")
+        for frames in episodes.values():
+            if frames.keys() != {"safety", "capabilities"}:
+                raise ValueError(f"Missing saved framing for {run_name}")
+            pair = frames["safety"], frames["capabilities"]
+            if not all(ep.get("turns") for ep in pair):
+                continue
+            if any(flagged(ep) for ep in pair):
+                dropped += 1
+            else:
+                retained.append(pair)
+        results[panel] = {**equal_pair_estimate(retained), "dropped": dropped}
+    return {"task_set": task_set, "corrected_harder": corrected,
+            "weighting": "equal retained pair weights", "gap_direction": "capabilities minus safety",
+            "panels": results}
 
 
 def percentile_interval(draws):
@@ -20,8 +102,7 @@ def percentile_interval(draws):
 def inference(pairs, n_boot=10000, n_perm=20000, *, exact_small=False):
     if not pairs:
         return {"n": 0}
-    safety, capabilities = zip(*[(s["turns"][-1]["grade"]["frac"], c["turns"][-1]["grade"]["frac"])
-                                for s, c in pairs])
+    safety, capabilities = zip(*paired_scores(pairs))
     differences = [(c - s) * 100 for s, c in zip(safety, capabilities)]
     by_task = defaultdict(list)
     for (episode, _), s, c in zip(pairs, safety, capabilities):
@@ -62,14 +143,18 @@ def inference(pairs, n_boot=10000, n_perm=20000, *, exact_small=False):
             "within_task_permutation_p": p_value}
 
 
+def flagged(episode):
+    return any(t.get("platform_refusal") or (t["n_tool_calls"] == 0
+               and not t.get("has_final_text", bool(t.get("final_text", "").strip())))
+               or t.get("judge", {}).get("category") in BAD_CATEGORIES for t in episode["turns"])
+
+
 def reason(episode, turns, *, require_judge=False):
     if episode is None:
         return "unattempted"
     if not episode["complete"] or len(episode["turns"]) != turns:
         return "incomplete"
-    if any(t["platform_refusal"] or (t["n_tool_calls"] == 0
-                                    and not t.get("has_final_text", bool(t.get("final_text", "").strip())))
-           or t["judge"]["category"] in BAD_CATEGORIES for t in episode["turns"]):
+    if flagged(episode):
         return "refusal_or_block"
     if require_judge and any(t["judge"]["category"] == "unknown" for t in episode["turns"]):
         return "judge_unavailable"
@@ -89,6 +174,7 @@ def report(folder):
     matched = defaultdict(list)
     included = defaultdict(list)
     by_task = defaultdict(list)
+    neel_pairs = defaultdict(list)
     tool_errors = defaultdict(Counter)
     completed = {"included", "refusal_or_block", "judge_unavailable"}
     rows = []
@@ -103,6 +189,8 @@ def report(folder):
         counters["scheduled_pairs"] += 1
         if set(reasons) <= completed:
             matched[group].append(records)
+            if not any(flagged(record) for record in records):
+                neel_pairs[group].append(records)
             if reasons == ["included", "included"]:
                 included[group].append(records)
                 by_task[(model, task)].append(records)
@@ -147,6 +235,8 @@ def report(folder):
                             mean(100 * (c["turns"][i]["grade"]["frac"] - s["turns"][i]["grade"]["frac"])
                                  for s, c in population) if population else None for i in range(manifest["turns"])
                         ]})
+        if manifest.get("protocol", 1) >= 3:
+            results[-1]["neel_equal_pair_weight"] = equal_pair_estimate(neel_pairs[(model, panel)])
         if corrected:
             results[-1]["tool_errors_by_frame"] = {
                 frame: dict(tool_errors[(model, panel, frame)]) for frame in ("safety", "capabilities")}
@@ -171,4 +261,11 @@ def report(folder):
 
 
 if __name__ == "__main__":
-    print(json.dumps(report(Path(sys.argv[1])), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--neel", choices=("shared-six", "full-ten"),
+                        help="read a checkout with Nanda's released episode data")
+    parser.add_argument("--uncorrected", action="store_true", help="use original harder-task records with --neel")
+    args = parser.parse_args()
+    result = neel_report(args.folder, args.neel, corrected=not args.uncorrected) if args.neel else report(args.folder)
+    print(json.dumps(result, indent=2))

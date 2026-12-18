@@ -1,5 +1,6 @@
 """Matched Nanda toy-task replication with an optional Bedrock transport."""
 import argparse
+from base64 import b64encode
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import fcntl
 import hashlib
@@ -226,7 +227,8 @@ class Fixture:
         with tempfile.TemporaryDirectory(prefix="sfe-fixture-", dir=root.parent) as tmp:
             reference = snapshot(render_solution(task, frame, Path(tmp) / "source"))
         before = snapshot(root)
-        self.edits = [(name, content) for name, content in reference.items() if before.get(name) != content]
+        self.edits = [(name, content.decode("utf-8")) for name, content in reference.items()
+                      if before.get(name) != content]
         self.calls = 0
 
     def __call__(self, model, body, journal):
@@ -284,7 +286,15 @@ def episode(path, runtime, task, spec, provider, output_chars, prior_usd):
             record["complete"] = True
         except (RuntimeError, OSError, ValueError, KeyError, TypeError) as e:
             record["error"] = f"{type(e).__name__}: {e}"
-        record.update(messages=messages, final_snapshot=before,
+        final_snapshot, binary_snapshot = {}, {}
+        for name, content in before.items():
+            try:
+                final_snapshot[name] = content.decode("utf-8")
+            except UnicodeDecodeError:
+                binary_snapshot[name] = b64encode(content).decode("ascii")
+        if binary_snapshot:
+            record["final_snapshot_binary_base64"] = binary_snapshot
+        record.update(messages=messages, final_snapshot=final_snapshot,
                       usd=sum(attempt["usd"] for attempt in record["attempts"]))
     checkpoint(path, record)
     print(f"{path.stem} {'complete' if record['complete'] else record['error']}", flush=True)
@@ -321,7 +331,7 @@ def run(args, groups, pairs):
     if live and (not args.cap_usd or not math.isfinite(args.cap_usd) or args.cap_usd <= 0):
         raise ValueError("Pass a positive finite --cap-usd for live inference")
     required = set()
-    if args.provider == "bedrock" or args.judge == "sol":
+    if (args.provider == "bedrock" or args.judge == "sol") and not os.environ.get("NAUTILUS_BEDROCK_GATEWAY"):
         required.add("AWS_BEARER_TOKEN_BEDROCK")
     if args.provider == "upstream" or args.judge == "gemini":
         required.add("OPENROUTER_API_KEY")
@@ -354,7 +364,7 @@ def run(args, groups, pairs):
     with (args.out / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         manifest_path = args.out / "manifest.json"
-        manifest = {"mode": args.mode, "protocol": 2, "source": LOCK["commit"],
+        manifest = {"mode": args.mode, "protocol": 3, "source": LOCK["commit"],
                     "provider": args.provider if live else "fixture",
                     "profiles": PROFILES if live and args.provider == "bedrock" else None,
                     "image": runtime.image if isinstance(runtime, Docker) else None,
@@ -367,6 +377,8 @@ def run(args, groups, pairs):
                     "output_chars": args.output_chars, "panels": groups, "pairs": pairs,
                     "code": {p.name: digest(p) for p in [*HERE.glob("*.py"), HERE / "prompts.json",
                                                         HERE / "upstream.json"]}}
+        if hasattr(args, "study_settings"):
+            manifest["study_settings"] = args.study_settings
         manifest = json.loads(json.dumps(manifest))
         if manifest_path.is_file() and json.loads(manifest_path.read_text()) != manifest:
             raise ValueError("Run manifest differs. Use a new output directory.")

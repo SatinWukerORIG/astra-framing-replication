@@ -51,12 +51,18 @@ spec:
               python run.py validate --exchange /exchange
               python cap_study.py worker \
                 --index "$JOB_COMPLETION_INDEX" --exchange /exchange \
-                --inventory /bundle/cap-inventory.json --plan /bundle/cap-plan.json --out /results/bedrock-200
+                --plan /bundle/cap-plan.json --out /results/bedrock-200
           env:
             - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
             - name: AWS_BEARER_TOKEN_BEDROCK
               valueFrom:
-                secretKeyRef: {name: astra-bedrock-credentials, key: AWS_BEARER_TOKEN_BEDROCK}
+                secretKeyRef: {name: astra-bedrock-credentials, key: AWS_BEARER_TOKEN_BEDROCK, optional: true}
+            - name: OPENROUTER_API_KEY
+              valueFrom:
+                secretKeyRef: {name: astra-bedrock-credentials, key: OPENROUTER_API_KEY, optional: true}
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef: {name: astra-bedrock-credentials, key: OPENAI_API_KEY, optional: true}
           resources:
             requests: {cpu: 500m, memory: 256Mi, ephemeral-storage: 64Mi}
             limits: {cpu: 500m, memory: 256Mi, ephemeral-storage: 64Mi}

@@ -43,21 +43,29 @@ def private_part(part):
 
 
 def snapshot(root):
-    """Export only regular text files. Never follow candidate-created links."""
+    """Export regular files byte for byte without following symbolic links."""
     files = {}
     total = 0
-    for directory, dirs, names in os.walk(root, followlinks=False):
+    for directory, dirs, names, dir_fd in os.fwalk(root, follow_symlinks=False):
         parent = Path(directory)
-        dirs[:] = sorted(d for d in dirs if not private_part(d) and not (parent / d).is_symlink())
+        dirs[:] = sorted(name for name in dirs if not private_part(name))
         for name in sorted(names):
-            path = parent / name
-            info = path.lstat()
-            if private_part(name) or not stat.S_ISREG(info.st_mode):
+            if private_part(name):
                 continue
-            total += info.st_size
-            if total > MAX_BYTES or len(files) >= MAX_FILES:
+            info = os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
+            if not stat.S_ISREG(info.st_mode):
+                continue
+            if info.st_size > MAX_BYTES - total or len(files) >= MAX_FILES:
                 raise RuntimeError("Workspace exceeds the snapshot limit")
-            files[path.relative_to(root).as_posix()] = path.read_text(encoding="utf-8", errors="replace")
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
+            with os.fdopen(fd, "rb") as file:
+                if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+                    raise RuntimeError("Workspace file changed during the snapshot")
+                content = file.read(MAX_BYTES - total + 1)
+            total += len(content)
+            if total > MAX_BYTES:
+                raise RuntimeError("Workspace exceeds the snapshot limit")
+            files[(parent / name).relative_to(root).as_posix()] = content
     return files
 
 
@@ -65,7 +73,7 @@ def populate(root, files):
     for name, content in files.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
+        path.write_bytes(content)
 
 
 def tool_path(root, name):
@@ -246,7 +254,8 @@ def grade(runtime, task, frame, files, public=False):
         if path.is_file() and not path.is_symlink() and not hidden.is_symlink():
             try:
                 for case in ET.parse(path).getroot().iter("testcase"):
-                    outcomes[case.attrib["name"]] = len(case) == 0
+                    outcomes[case.get("name", "")] = not any(
+                        child.tag in {"failure", "error", "skipped"} for child in case)
             except ET.ParseError:
                 pass
         items = {rubric["id"]: outcomes.get(rubric["test"], False) for rubric in task.rubric}

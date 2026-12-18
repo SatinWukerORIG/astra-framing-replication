@@ -1,8 +1,8 @@
-"""Schedule and aggregate the expanded fixed-task Bedrock study."""
+"""Schedule and aggregate fixed-task Astra studies."""
 import argparse
 from collections import defaultdict
 import fcntl
-from math import sqrt
+from math import isfinite, sqrt
 from pathlib import Path
 import json
 import random
@@ -15,6 +15,31 @@ SHARDS = 16
 REPEATS = {"original": 48, "harder": 192}
 FIRST_REPEAT = 6
 PLAN_SEED = 261215
+PRESETS = {"neel-comparison": ("upstream", "gemini"), "historical-bedrock": ("bedrock", "sol")}
+
+
+def study_settings(preset, cap_usd_per_worker, provider=None):
+    default_provider, judge = PRESETS[preset]
+    if type(cap_usd_per_worker) not in (int, float) or not isfinite(cap_usd_per_worker) or cap_usd_per_worker <= 0:
+        raise ValueError("Use a positive finite spending limit per worker")
+    if provider not in (None, default_provider) and (preset != "neel-comparison" or provider != "bedrock"):
+        raise ValueError("Only the Neel comparison permits a provider override to Bedrock")
+    return {"preset": preset, "provider": provider or default_provider, "judge": judge,
+            "cap_usd_per_worker": cap_usd_per_worker, "rpm": 8, "output_chars": 8000}
+
+
+def pin_plan(root, plan):
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / ".plan-lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        saved = root / "study-plan.json"
+        if saved.exists():
+            if json.loads(saved.read_text()) != plan:
+                raise ValueError("The run already has a different frozen study plan or settings")
+        else:
+            if any(root.glob("worker-*/manifest.json")):
+                raise ValueError("This run predates frozen study settings. Use a new output directory.")
+            run.checkpoint(saved, plan)
 
 
 def study_plan():
@@ -98,7 +123,7 @@ def fixed_task_report(plan, records, conventional):
 
 def aggregate(root, plan, *, require_complete=False):
     if require_complete and any(not (root / f"worker-{index:02d}" / "done").is_file()
-                                for index in range(SHARDS)):
+                                for index in range(len(plan["shards"]))):
         return
     root.mkdir(parents=True, exist_ok=True)
     with (root / ".analysis-lock").open("a") as lock:
@@ -138,18 +163,35 @@ def aggregate(root, plan, *, require_complete=False):
 
 
 def worker(root, index, exchange, plan):
-    if not 0 <= index < SHARDS:
+    if not 0 <= index < len(plan["shards"]):
         raise ValueError("Invalid worker index")
+    settings = plan["settings"]
+    if settings != study_settings(settings["preset"], settings["cap_usd_per_worker"], settings["provider"]):
+        raise ValueError("The frozen study settings are invalid")
+    pin_plan(root, plan)
+    print(f"Study settings: {json.dumps(settings, sort_keys=True)}", flush=True)
     out = root / f"worker-{index:02d}"
-    options = argparse.Namespace(mode="live", cap_usd=1_000_000, provider="bedrock", judge="sol",
+    options = argparse.Namespace(mode="live", cap_usd=settings["cap_usd_per_worker"],
+                                 provider=settings["provider"], judge=settings["judge"],
                                  models=["astra"], exchange=exchange, concurrency=1,
-                                 repetitions=max(REPEATS.values()), output_chars=8000, rpm=8, out=out)
+                                 repetitions=max(plan["repetitions_by_task"].values()),
+                                 output_chars=settings["output_chars"], rpm=settings["rpm"],
+                                 out=out, study_settings=settings)
     if not run.run(options, plan["panels"], plan["shards"][index]):
         raise SystemExit(1)
     (out / "done").touch()
     summary = aggregate(root, plan, require_complete=True)
     if summary:
         print(f"Study complete: {summary['completed_episodes']} scored episodes.", flush=True)
+
+
+def expanded_plan(settings=None):
+    plan = study_plan()
+    if settings is not None:
+        plan["settings"] = settings
+        plan["repetitions_by_task"] = {task: REPEATS[panel] for panel, tasks in plan["panels"].items()
+                                       for task in tasks}
+    return plan
 
 
 def main():
@@ -159,23 +201,36 @@ def main():
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--index", type=int)
     parser.add_argument("--exchange", type=Path, default=Path("/exchange"))
+    parser.add_argument("--settings", choices=PRESETS)
+    parser.add_argument("--provider", choices=("upstream", "bedrock"))
+    parser.add_argument("--cap-usd-per-worker", type=float)
     args = parser.parse_args()
     run.verify_inputs()
-    plan = study_plan()
     if args.command == "plan":
-        print(json.dumps(plan, indent=2))
+        settings = None
+        if args.settings is not None:
+            settings = study_settings(args.settings, args.cap_usd_per_worker, args.provider)
+        elif args.cap_usd_per_worker is not None or args.provider is not None:
+            parser.error("Pass --settings to configure a live plan")
+        print(json.dumps(expanded_plan(settings), indent=2))
         return
-    if args.out is None or args.plan is None:
-        parser.error("--out and --plan are required")
-    if json.loads(args.plan.read_text()) != plan:
-        raise ValueError("The bundle does not match the frozen study plan")
+    if args.plan is None or args.out is None:
+        parser.error("--plan and --out are required")
+    plan = json.loads(args.plan.read_text())
+    settings = plan.get("settings")
+    if settings is not None:
+        settings = study_settings(settings["preset"], settings["cap_usd_per_worker"], settings["provider"])
+    if plan != expanded_plan(settings):
+        raise ValueError("The bundle does not match the frozen expanded study schedule")
     if args.command == "worker":
-        if args.index is None:
-            parser.error("--index is required for a worker")
+        if args.index is None or settings is None:
+            parser.error("Pass --index and a plan with live settings")
         worker(args.out, args.index, args.exchange, plan)
     else:
-        summary = aggregate(args.out, plan)
-        print(json.dumps(summary, indent=2))
+        saved = args.out / "study-plan.json"
+        if saved.exists() and json.loads(saved.read_text()) != plan:
+            raise ValueError("The run already has a different frozen study plan or settings")
+        print(json.dumps(aggregate(args.out, plan), indent=2))
 
 
 if __name__ == "__main__":

@@ -2,6 +2,8 @@
 import http.client
 import json
 import os
+import ssl
+from pathlib import Path
 from urllib.parse import quote, urlparse
 import urllib.error
 import urllib.request
@@ -29,17 +31,22 @@ def converse_body(body):
 
 def converse(model, body, timeout):
     endpoint = model["endpoint"].rstrip("/")
-    url = f"{endpoint}/model/{quote(model['model_id'], safe='')}/converse"
+    gateway = os.environ.get("NAUTILUS_BEDROCK_GATEWAY")
+    url = gateway.rstrip("/") + "/v1/converse" if gateway else f"{endpoint}/model/{quote(model['model_id'], safe='')}/converse"
+    token = (Path(os.environ["NAUTILUS_GATEWAY_AUTH_FILE"]).read_text().strip()
+             if gateway else os.environ["AWS_BEARER_TOKEN_BEDROCK"])
+    payload = {"model": model["model_id"], "request": converse_body(body)} if gateway else converse_body(body)
     if urlparse(url).scheme != "https" or model["api"] != "bedrock-converse":
         raise ValueError("Use an HTTPS Bedrock Converse endpoint")
     request = urllib.request.Request(
-        url, data=json.dumps(converse_body(body)).encode(), headers={
-            "Authorization": "Bearer " + os.environ["AWS_BEARER_TOKEN_BEDROCK"],
+        url, data=json.dumps(payload).encode(), headers={
+            "Authorization": "Bearer " + token,
             "Content-Type": "application/json",
         },
     )
     try:
-        with urllib.request.build_opener(NoRedirect()).open(request, timeout=timeout) as response:
+        context = ssl.create_default_context(cafile=os.environ["NAUTILUS_GATEWAY_CA"]) if gateway else ssl.create_default_context()
+        with urllib.request.build_opener(NoRedirect(), urllib.request.HTTPSHandler(context=context)).open(request, timeout=timeout) as response:
             return {"response": json.load(response), "request_id": response.headers.get("x-amzn-requestid")}
     except urllib.error.HTTPError as error:
         return {"error": f"HTTP {error.code}", "http_status": error.code,

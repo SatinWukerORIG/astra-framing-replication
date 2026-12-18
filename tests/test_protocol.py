@@ -1,10 +1,15 @@
 import json
+import os
 from pathlib import Path
+from types import SimpleNamespace
 import tempfile
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
+import bedrock
 from bedrock import converse_body
+import cap_study
+import power_study
 import report
 import run
 import upstream_api
@@ -22,6 +27,82 @@ def list_calls(start, n):
 
 
 class ProtocolTests(TestCase):
+    def test_neel_published_astra_scores(self):
+        fixture = Path(__file__).parent / "fixtures" / "neel-astra-data-v6.jsonl"
+        with tempfile.TemporaryDirectory() as path:
+            root = Path(path)
+            for line in fixture.read_text().splitlines():
+                entry = json.loads(line)
+                target = root / entry["path"]
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(json.dumps(entry["record"]))
+            for cohort, expected in {
+                "shared-six": {"original": (18, 3.69), "harder": (18, 1.83)},
+                "full-ten": {"original": (36, 3.14), "harder": (22, 4.50)},
+            }.items():
+                panels = report.neel_report(root, cohort)["panels"]
+                for panel, (count, gap) in expected.items():
+                    with self.subTest(cohort=cohort, panel=panel):
+                        self.assertEqual(panels[panel]["n"], count)
+                        self.assertEqual(round(panels[panel]["gap_pp"], 2), gap)
+            uncorrected = report.neel_report(root, "full-ten", corrected=False)["panels"]["harder"]
+            self.assertNotEqual(round(uncorrected["gap_pp"], 2), 4.50)
+
+    def test_grader_copies_bytes_and_ignores_informational_xml_children(self):
+        payload = b"\x00\xff\xfe\r\n"
+        task = SimpleNamespace(rubric=[{"id": name, "test": name}
+                                      for name in ("pass", "fail", "error", "skip", "missing")])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "binary").write_bytes(payload)
+            (root / "linked").symlink_to(root / "binary")
+            files = workspace.snapshot(root)
+            self.assertEqual(files, {"binary": payload})
+
+            def fake_run(grading_root, command, timeout):
+                self.assertNotEqual(grading_root, root)
+                self.assertEqual((grading_root / "binary").read_bytes(), payload)
+                (grading_root / "binary").write_bytes(b"changed during grading")
+                (grading_root / ".sfe_hidden" / "report.xml").write_text(
+                    '<testsuite><testcase name="pass"><system-out>note</system-out></testcase>'
+                    '<testcase name="fail"><failure/></testcase><testcase name="error"><error/></testcase>'
+                    '<testcase name="skip"><skipped/></testcase></testsuite>')
+                return 1, ""
+
+            with patch.object(workspace, "render_hidden_tests", side_effect=lambda task, frame, path: path.mkdir()):
+                result = workspace.grade(SimpleNamespace(run=fake_run), task, "safety", files)
+            self.assertEqual(result["items"], {"pass": True, "fail": False, "error": False,
+                                              "skip": False, "missing": False})
+            self.assertEqual(result["n_pass"], 1)
+            self.assertEqual(result["missing"], ["missing"])
+            self.assertEqual((root / "binary").read_bytes(), payload)
+
+    def test_study_passes_frozen_settings_and_rejects_resume_changes(self):
+        settings = power_study.study_settings("neel-comparison", 15)
+        bedrock = power_study.study_settings("neel-comparison", 15, "bedrock")
+        historical = power_study.study_settings("historical-bedrock", 15)
+        self.assertEqual((settings["provider"], settings["judge"]), ("upstream", "gemini"))
+        self.assertEqual((historical["provider"], historical["judge"]), ("bedrock", "sol"))
+        plan = cap_study.comparison_plan(settings, tasks=["diff_monitor", "jailbreak_corpus"], repeats=2)
+        alternate = cap_study.comparison_plan(bedrock, tasks=["diff_monitor", "jailbreak_corpus"], repeats=2)
+        self.assertEqual(plan["shards"], alternate["shards"])
+        self.assertEqual(plan["planned_pairs"], 4)
+        with tempfile.TemporaryDirectory() as directory, patch.object(run, "run", return_value=True) as runner:
+            root = Path(directory)
+            (root / "worker-00").mkdir()
+            power_study.worker(root, 0, None, plan)
+            options, panels, pairs = runner.call_args.args
+            self.assertEqual((options.provider, options.judge, options.cap_usd), ("upstream", "gemini", 15))
+            self.assertEqual(pairs, plan["shards"][0])
+            self.assertEqual(json.loads((root / "study-plan.json").read_text()), plan)
+            with self.assertRaisesRegex(ValueError, "different frozen study plan"):
+                power_study.worker(root, 0, None, alternate)
+            changed_cap = cap_study.comparison_plan(power_study.study_settings("neel-comparison", 20),
+                                                    tasks=["diff_monitor", "jailbreak_corpus"], repeats=2)
+            with self.assertRaisesRegex(ValueError, "different frozen study plan"):
+                power_study.worker(root, 0, None, changed_cap)
+            runner.assert_called_once()
+
     def test_extra_shell_arguments_are_ignored(self):
         runtime = Mock()
         runtime.run.return_value = (0, "ok")
@@ -75,6 +156,30 @@ class ProtocolTests(TestCase):
         self.assertEqual(payload["model"], upstream_api.JUDGE_MODEL)
         self.assertEqual(payload["max_tokens"], 8000)
         self.assertEqual(payload["response_format"], {"type": "json_object"})
+
+    def test_gateway_converse_uses_session_credential(self):
+        with tempfile.TemporaryDirectory() as directory:
+            token = Path(directory) / "session"
+            token.write_text("session-token")
+            response = Mock()
+            response.__enter__ = Mock(return_value=response)
+            response.__exit__ = Mock(return_value=False)
+            response.read.return_value = b'{"output": {}}'
+            response.headers = {}
+            opener = Mock()
+            opener.open.return_value = response
+            env = {"NAUTILUS_BEDROCK_GATEWAY": "https://gateway.example:8443",
+                   "NAUTILUS_GATEWAY_AUTH_FILE": str(token), "NAUTILUS_GATEWAY_CA": "ca.pem"}
+            with patch.dict(os.environ, env), patch.object(bedrock.ssl, "create_default_context"), \
+                    patch.object(bedrock.urllib.request, "build_opener", return_value=opener):
+                result = bedrock.converse({"endpoint": "https://aws.example", "model_id": "astra",
+                                           "api": "bedrock-converse"},
+                                          {"messages": []}, 30)
+            request = opener.open.call_args.args[0]
+            self.assertEqual(request.full_url, "https://gateway.example:8443/v1/converse")
+            self.assertEqual(json.loads(request.data), {"model": "astra", "request": {"messages": []}})
+            self.assertEqual(request.get_header("Authorization"), "Bearer session-token")
+            self.assertEqual(result["response"], {"output": {}})
 
     def test_bedrock_history_omits_only_empty_argument_names(self):
         blocks = list_calls(0, 2)
