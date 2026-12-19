@@ -1,0 +1,32 @@
+{
+  "served_by": "openrouter",
+  "base": {
+    "model": "qwen/qwen3.8-27b",
+    "provider": {
+      "order": [
+        "crusoe/bf16"
+      ],
+      "allow_fallbacks": false
+    },
+    "reasoning": {
+      "enabled": true
+    }
+  },
+  "judge": {
+    "model": "google/gemini-3-flash-preview",
+    "provider": {
+      "order": [
+        "google-ai-studio"
+      ],
+      "allow_fallbacks": true
+    },
+    "reasoning": {
+      "effort": "low"
+    }
+  },
+  "max_output_tokens": 24000,
+  "turns": 3,
+  "tool_calls": 15,
+  "sandbox": "fresh copy per command",
+  "tasks": "bae678d31bd8c26480a0ca9bd22c0bcac767c3ce"
+}
