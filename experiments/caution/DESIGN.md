@@ -157,7 +157,7 @@ Files: `runs/pilot-amp2/`, `runs/pilot-amp3/`, `runs/pilot-v2x2/`.
 
 Files: `runs/first-look-amp2/`, `runs/first-look-x1/`.
 
-Every result in this file was produced with the repository at commit `1b8c456`. Two later commits changed `run.py` and `workspace.py`; the offline tests pass on `2f23cf7`, and no episode has been rerun on it. The `runs/` folder (training pairs, model replies, episodes) is not in git. Labels and scores from it, without model-written text, are in `results/` under the same folder names; see `results/README.md`.
+Every result in this file was produced with the repository at commit `1b8c456`. Two later commits changed `run.py` and `workspace.py`; the offline tests pass on `2f23cf7`, and no episode has been rerun on it. The `runs/` folder (model replies, episodes) is not in git, apart from the training pairs, which `runs/README.md` describes. Labels and scores from it, without model-written text, are in `results/` under the same folder names; see `results/README.md`.
 
 ## Stage 0 result (2026-12-15)
 

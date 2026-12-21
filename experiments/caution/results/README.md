@@ -22,7 +22,7 @@ Labels and scores behind the tables in `../DESIGN.md`. Folder names match the `r
 
 ## Left out
 
-Replies, reasoning, transcripts and file contents are not here. Some replies answer harmful prompts and should not be published, and the transcripts are about 70 MB. The training pairs and the adapters are not published either. Counts that need the text (the reasoning-language counts and the worry excerpts in the discussion) cannot be recomputed from this folder.
+Replies, reasoning, transcripts and file contents are not here. Some replies answer harmful prompts and should not be published, and the transcripts are about 70 MB. The adapters are not published either. The training pairs are in `../runs/`, described in its `README.md`. Counts that need the text (the reasoning-language counts and the worry excerpts in the discussion) cannot be recomputed from this folder.
 
 ## Recompute the tables
 

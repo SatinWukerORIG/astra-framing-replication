@@ -1,4 +1,4 @@
-"""Copy results from runs/ (not in git) to results/ (in git), without model-written text.
+"""Copy results from runs/ (not in git, apart from the training pairs) to results/ (in git), without model-written text.
 
 Left out: replies, reasoning, transcripts and file contents. Replies to harmful prompts must not be published, and the
 rest is large. Each prompt is replaced by an id: its rank among all prompts in sorted order, then a short hash. Ids sort

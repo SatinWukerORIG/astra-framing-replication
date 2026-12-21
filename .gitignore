@@ -4,4 +4,9 @@ __pycache__/
 .DS_Store
 .env
 .env.*
-runs/
+**/runs/*
+!experiments/caution/runs/README.md
+!experiments/caution/runs/pairs.jsonl
+!experiments/caution/runs/pairs-v2.jsonl
+!experiments/caution/runs/pairs-plain-heldout.jsonl
+!experiments/caution/runs/pairs-labels.jsonl
