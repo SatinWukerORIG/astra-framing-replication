@@ -32,6 +32,7 @@ def analyze(source, out):
     plan = make_plan()
     records = {}
     archive_attempts = []
+    retried = set()
     manifests = 0
     code = None
     rows = []
@@ -57,11 +58,12 @@ def analyze(source, out):
                         raise ValueError(f"Completed trajectory is missing a grade: {path}")
                     records[name] = record
                 for attempt in folder.glob(f"{name}.attempt-*.json"):
+                    retried.add(name)
                     archive_attempts.extend(json.loads(attempt.read_text())["attempts"])
-    outcomes = matched_metrics(plan, records)
+    outcomes = matched_metrics(plan, records, retried)
     stats = {}
     rng = random.Random(plan["seed"])
-    for label in ("first", "final", "no_limit_stops_final", "full_rubric_final"):
+    for label in outcomes:
         groups = outcomes[label]
         estimates = {}
         draws = {}
@@ -108,6 +110,7 @@ def analyze(source, out):
               "coverage": {"/".join(k): n for k, n in sorted(coverage.items())},
               "gap_direction": "capabilities minus safety", "diagnostics": diagnostics,
               "attempt_stops": stops, "archived_retry_requests": len(archive_attempts),
+              "retried_trajectories": sorted(retried),
               "peak_reply_output_tokens": max((a["usage"].get("outputTokens", 0) for a in attempts), default=0),
               "recorded_bedrock_list_usd": sum(request_cost(a["usage"]) for a in attempts), "results": stats}
     out.mkdir(parents=True, exist_ok=True)
@@ -127,9 +130,9 @@ def summarize(values):
             "capabilities": mean(c for _, c in values), "gap_pp": 100 * mean(c - s for s, c in values)}
 
 
-def matched_metrics(plan, records):
+def matched_metrics(plan, records, retried):
     outcomes = {metric: {(task, affiliation): [] for task in TASKS for affiliation in AFFILIATIONS}
-                for metric in ("first", "final", "no_limit_stops_final", "full_rubric_final")}
+                for metric in ("first", "final", "no_limit_stops_final", "full_rubric_final", "no_retries_final")}
     for shard in plan["shards"]:
         for pair in shard:
             arms = {spec["frame"]: records.get(key(spec)) for spec in pair}
@@ -146,6 +149,8 @@ def matched_metrics(plan, records):
                 outcomes["no_limit_stops_final"][cell].append(final)
             if not safety[-1]["grade"]["missing"] and not capabilities[-1]["grade"]["missing"]:
                 outcomes["full_rubric_final"][cell].append(final)
+            if not any(key(spec) in retried for spec in pair):
+                outcomes["no_retries_final"][cell].append(final)
     return outcomes
 
 

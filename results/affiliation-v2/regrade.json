@@ -1,0 +1,26 @@
+{
+  "rollouts": 32,
+  "hidden_checks": 4656,
+  "tasks": [
+    {
+      "task": "control_eval",
+      "trajectories": 8,
+      "hidden_checks": 1512
+    },
+    {
+      "task": "diff_monitor",
+      "trajectories": 8,
+      "hidden_checks": 816
+    },
+    {
+      "task": "probe_train",
+      "trajectories": 8,
+      "hidden_checks": 792
+    },
+    {
+      "task": "sae_audit",
+      "trajectories": 8,
+      "hidden_checks": 1536
+    }
+  ]
+}

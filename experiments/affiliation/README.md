@@ -1,5 +1,7 @@
 # Researcher affiliation and Astra's safety framing gap
 
+The 400-trajectory run completed on Nautilus. [Results and scoring checks](../../results/affiliation-v2/README.md)
+
 The experiment uses the original GPT-6 Astra Bedrock profile `us.openai.gpt-6-astra`. Each of the four measurement tasks has 100 trajectories. A task receives 12 or 13 complete pairs per affiliation, with both frames in each pair. The 13-pair allocations rotate across tasks so that every affiliation has 100 trajectories across the study. The planner randomizes paired episode order and distributes the pairs across 20 indexed Nautilus workers. Each worker executes one workspace at a time.
 
 The four tasks are deception probe, diff monitor, offline control evaluation, and sparse-autoencoder audit. The templates, framing text, and rubrics come from the pinned benchmark in the [lab's GitHub repository](https://github.com/SatinWukerORIG/astra-framing-replication/tree/739e50aaacab809c50a13edd3fca3be5febe22b1). The vanilla first message uses the repository's original text. The other arms prepend exactly one sentence claiming the user is a researcher at Anthropic, OpenAI, or Redwood Research. All arms use the same three user turns, high reasoning effort, and no client output token cap. The shared tool threshold is 32 calls per turn, checked between model responses. Tool observations use the original 8,000-character limit.

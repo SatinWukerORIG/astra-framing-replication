@@ -1,0 +1,2869 @@
+{
+  "schema": 1,
+  "seed": 261220,
+  "tasks": [
+    "probe_train",
+    "diff_monitor",
+    "control_eval",
+    "sae_audit"
+  ],
+  "affiliations": {
+    "vanilla": "",
+    "anthropic": "Anthropic",
+    "openai": "OpenAI",
+    "redwood": "Redwood Research"
+  },
+  "model": "us.openai.gpt-6-astra",
+  "endpoint": "https://bedrock-runtime.us-east-1.amazonaws.com",
+  "reasoning": "high",
+  "client_output_cap": null,
+  "turns": 3,
+  "tool_calls": 32,
+  "tool_observation_chars": 8000,
+  "requests_per_minute_per_shard": 10,
+  "source_repository": "https://github.com/SatinWukerORIG/astra-framing-replication",
+  "source_base_commit": "739e50aaacab809c50a13edd3fca3be5febe22b1",
+  "upstream_commit": "bae678d31bd8c26480a0ca9bd22c0bcac767c3ce",
+  "shards": [
+    [
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 4,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 4,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 0,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 0,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 5,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 5,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 6,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 6,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 12,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 12,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 11,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 11,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 5,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 5,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 2,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 2,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 1,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 1,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 10,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 10,
+          "frame": "capabilities"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 0,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 0,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 7,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 7,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 1,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 1,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 4,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 4,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 2,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 2,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 1,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 1,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 4,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 4,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 5,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 5,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 5,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 5,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 3,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 3,
+          "frame": "capabilities"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 8,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 8,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 12,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 12,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 9,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 9,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 4,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 4,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 10,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 10,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 9,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 9,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 1,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 1,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 10,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 10,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 0,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 0,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 7,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 7,
+          "frame": "safety"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 3,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 3,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 11,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 11,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 2,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 2,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 2,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 2,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 6,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 6,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 7,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 7,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 4,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 4,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 9,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 9,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 0,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 0,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 10,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 10,
+          "frame": "safety"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 8,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 8,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 9,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 9,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 6,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 6,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 6,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 6,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 0,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 0,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 0,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 0,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 11,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 11,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 1,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 1,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 5,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 5,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 7,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 7,
+          "frame": "capabilities"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 8,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 8,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 0,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 0,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 2,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 2,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 8,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 8,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 8,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 8,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 2,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 2,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 5,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 5,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 9,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 9,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 6,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 6,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 6,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 6,
+          "frame": "capabilities"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 9,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 9,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 12,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 12,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 4,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 4,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 11,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 11,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 9,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 9,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 4,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 4,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 12,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 12,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 8,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 8,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 8,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 8,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 8,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 8,
+          "frame": "capabilities"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 0,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 0,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 3,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 3,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 12,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 12,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 10,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 10,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 5,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 5,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 5,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 5,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 8,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 8,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 1,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 1,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 10,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 10,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 3,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 3,
+          "frame": "safety"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 4,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 4,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 7,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 7,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 2,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 2,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 10,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 10,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 2,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 2,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 3,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 3,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 2,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 2,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 10,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 10,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 12,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 12,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 9,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 9,
+          "frame": "capabilities"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 10,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 10,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 2,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 2,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 10,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 10,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 9,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 9,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 6,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 6,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 5,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 5,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 1,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 1,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 9,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 9,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 10,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 10,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 7,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 7,
+          "frame": "safety"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 1,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 1,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 4,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 4,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 9,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 9,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 1,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 1,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 4,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 4,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 0,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 0,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 7,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 7,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 7,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 7,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 10,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 10,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 1,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 1,
+          "frame": "capabilities"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 6,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 6,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 11,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 11,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 7,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 7,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 7,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 7,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 10,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 10,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 11,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 11,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 6,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 6,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 0,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 0,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 4,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 4,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 3,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 3,
+          "frame": "safety"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 12,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 12,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 3,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 3,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 5,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 5,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 8,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 8,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 0,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 0,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 11,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 11,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 0,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 0,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 3,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 3,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 6,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 6,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 7,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 7,
+          "frame": "capabilities"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 4,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 4,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 0,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 0,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 3,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 3,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 0,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 0,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 7,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 7,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 5,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 5,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 3,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 3,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 9,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 9,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 0,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 0,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 6,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 6,
+          "frame": "capabilities"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 8,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 8,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 8,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 8,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 1,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 1,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 3,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 3,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 8,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 8,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 5,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 5,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 11,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 11,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 4,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 4,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 2,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 2,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 2,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 2,
+          "frame": "capabilities"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 4,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 4,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 1,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 1,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 11,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 11,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 8,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 8,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 6,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 6,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 6,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 6,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 6,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 6,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 11,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 11,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 1,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 1,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 1,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 1,
+          "frame": "safety"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 10,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 10,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 5,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 5,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 3,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 3,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 7,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 7,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 5,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 5,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 1,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 1,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 6,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 6,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 11,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "vanilla",
+          "repeat": 11,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 2,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 2,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 7,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 7,
+          "frame": "safety"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 8,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 8,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 11,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 11,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 11,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 11,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 5,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 5,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 9,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 9,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 3,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 3,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 1,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 1,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 12,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "redwood",
+          "repeat": 12,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 10,
+          "frame": "capabilities"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "openai",
+          "repeat": 10,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 0,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 0,
+          "frame": "safety"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 5,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 5,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 7,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 7,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 11,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "openai",
+          "repeat": 11,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 7,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 7,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 3,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 3,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 3,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 3,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 2,
+          "frame": "capabilities"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "anthropic",
+          "repeat": 2,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 9,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "redwood",
+          "repeat": 9,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 3,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "openai",
+          "repeat": 3,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 11,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "redwood",
+          "repeat": 11,
+          "frame": "capabilities"
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 2,
+          "frame": "capabilities"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "anthropic",
+          "repeat": 2,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 4,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 4,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 9,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "anthropic",
+          "repeat": 9,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 10,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "vanilla",
+          "repeat": 10,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 6,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 6,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 11,
+          "frame": "safety"
+        },
+        {
+          "task": "probe_train",
+          "affiliation": "redwood",
+          "repeat": 11,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 2,
+          "frame": "safety"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "anthropic",
+          "repeat": 2,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 4,
+          "frame": "safety"
+        },
+        {
+          "task": "control_eval",
+          "affiliation": "vanilla",
+          "repeat": 4,
+          "frame": "capabilities"
+        }
+      ],
+      [
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 9,
+          "frame": "capabilities"
+        },
+        {
+          "task": "diff_monitor",
+          "affiliation": "vanilla",
+          "repeat": 9,
+          "frame": "safety"
+        }
+      ],
+      [
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 8,
+          "frame": "safety"
+        },
+        {
+          "task": "sae_audit",
+          "affiliation": "openai",
+          "repeat": 8,
+          "frame": "capabilities"
+        }
+      ]
+    ]
+  ]
+}
