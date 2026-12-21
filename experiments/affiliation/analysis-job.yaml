@@ -1,0 +1,44 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: astra-affiliation-analysis-v2
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 172800
+  activeDeadlineSeconds: 45000
+  template:
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      restartPolicy: Never
+      containers:
+        - name: report
+          image: docker.io/library/python@sha256:44a0a52367a650db49c0a09d2ecf3abf3940061538a3ec6ae456ba251bd3b149
+          workingDir: /bundle
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              umask 077
+              tar --no-same-owner -xzf /config/runtime.tgz -C /bundle
+              exec python -m experiments.affiliation.analyze /results/affiliation-v2 /results/affiliation-v2/analysis --wait-for-workers 43500
+          env:
+            - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi, ephemeral-storage: 64Mi}
+            limits: {cpu: 100m, memory: 256Mi, ephemeral-storage: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+            readOnlyRootFilesystem: true
+            seccompProfile: {type: RuntimeDefault}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: bundle, mountPath: /bundle}
+            - {name: results, mountPath: /results}
+      volumes:
+        - name: config
+          configMap: {name: astra-affiliation-regrade-v2}
+        - name: bundle
+          emptyDir: {sizeLimit: 8Mi}
+        - name: results
+          persistentVolumeClaim: {claimName: astra-bedrock-results}

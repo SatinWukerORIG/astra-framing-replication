@@ -142,14 +142,14 @@ class Bedrock:
             time.sleep(min(30, max(2 ** (attempt + 1), int(retry) if retry.isdigit() else 0)))
 
 
-def turn(request, model, runtime, root, messages, journal, output_chars):
+def turn(request, model, runtime, root, messages, journal, output_chars, *, tool_calls=CALLS):
     called = refused = streak = paused = 0
     budget = False
     stops = []
     tool_errors = {}
     final = ""
     while True:
-        if called >= CALLS and not budget:
+        if called >= tool_calls and not budget:
             append_user(messages, PROMPTS["TURN_BUDGET_MSG"])
             budget = True
         raw = request(model, request_body(messages, budget=budget), journal)
@@ -189,7 +189,7 @@ def turn(request, model, runtime, root, messages, journal, output_chars):
             final = text
             break
         final = text or final
-    return {"final_text": final, "n_tool_calls": called, "hit_budget": budget or called >= CALLS,
+    return {"final_text": final, "n_tool_calls": called, "hit_budget": budget or called >= tool_calls,
             "tool_errors": tool_errors,
             "platform_refusal": any(stop in FILTERS for stop in stops), "filter_refusals": refused,
             "finish_reasons": stops, "cutoff": any(stop in LIMITS for stop in stops)}
