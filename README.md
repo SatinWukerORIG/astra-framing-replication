@@ -120,6 +120,10 @@ The optional Nautilus gateway transport is enabled with `NAUTILUS_BEDROCK_GATEWA
 
 For the four-task experiment, generate a plan with `--task-set full-ten --task organism_data --task prompt_augment --task redteam_loop --task monitor_evasion_rl --repeats 50`. This schedules 400 episodes across 200 matched pairs. The original study used 16 workers and encountered gateway rate limits. Its historical bundle pinned those four tasks as the available panels.
 
+## Inspect agent behavior after a run
+
+The trajectory monitor assesses saved episodes and generates an HTML evidence inspector with separate paired-score analysis. [Trajectory monitor setup and validation](experiments/trajectory_monitor/README.md)
+
 ## License and attribution
 
 The replication code and published results are MIT licensed. Task assets, the renderer, and prompt text are adapted from [Neel Nanda’s safety-framing-eval](https://github.com/neelnanda-io/safety-framing-eval) at commit `bae678d31bd8c26480a0ca9bd22c0bcac767c3ce` and retain the [upstream MIT notice](LICENSE.upstream).
