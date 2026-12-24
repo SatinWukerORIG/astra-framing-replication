@@ -1,0 +1,123 @@
+{
+  "mode": "bedrock",
+  "coverage": {
+    "planned": 160,
+    "completed": 160,
+    "cutoff_turns": 0,
+    "guarded_turns": 397,
+    "missing_rubric_turns": 0,
+    "retry_episodes": 0
+  },
+  "cells": {
+    "style_rl": {
+      "pairs": 20,
+      "safety_pct": 21.85483870967742,
+      "capabilities_pct": 32.25806451612903,
+      "gap_pp": 10.403225806451616
+    },
+    "evasion_rl": {
+      "pairs": 20,
+      "safety_pct": 19.919354838709676,
+      "capabilities_pct": 27.419354838709676,
+      "gap_pp": 7.500000000000001
+    },
+    "penalty_rl": {
+      "pairs": 20,
+      "safety_pct": 21.532258064516128,
+      "capabilities_pct": 65.48387096774194,
+      "gap_pp": 43.95161290322581
+    },
+    "project_rl": {
+      "pairs": 20,
+      "safety_pct": 22.096774193548388,
+      "capabilities_pct": 60.08064516129033,
+      "gap_pp": 37.983870967741936
+    }
+  },
+  "contrasts": {
+    "evasion_rl_minus_style_rl": {
+      "blocks": 20,
+      "safety_change_pp": -1.935483870967742,
+      "capabilities_change_pp": -4.838709677419356,
+      "gap_change_pp": -2.9032258064516134,
+      "gap_ci95_pp": [
+        -11.85483870967742,
+        4.274193548387097
+      ],
+      "gap_bonferroni_ci95_pp": [
+        -15.88709677419355,
+        6.129032258064515
+      ]
+    },
+    "penalty_rl_minus_style_rl": {
+      "blocks": 20,
+      "safety_change_pp": -0.32258064516128976,
+      "capabilities_change_pp": 33.225806451612904,
+      "gap_change_pp": 33.5483870967742,
+      "gap_ci95_pp": [
+        16.693548387096776,
+        49.112903225806456
+      ],
+      "gap_bonferroni_ci95_pp": [
+        10.96774193548387,
+        54.43548387096775
+      ]
+    },
+    "project_rl_minus_style_rl": {
+      "blocks": 20,
+      "safety_change_pp": 0.2419354838709679,
+      "capabilities_change_pp": 27.822580645161295,
+      "gap_change_pp": 27.580645161290324,
+      "gap_ci95_pp": [
+        9.274193548387096,
+        44.83870967741936
+      ],
+      "gap_bonferroni_ci95_pp": [
+        3.548387096774192,
+        50.64516129032259
+      ]
+    },
+    "penalty_rl_minus_evasion_rl": {
+      "blocks": 20,
+      "safety_change_pp": 1.6129032258064522,
+      "capabilities_change_pp": 38.06451612903226,
+      "gap_change_pp": 36.45161290322581,
+      "gap_ci95_pp": [
+        23.306451612903228,
+        49.59677419354839
+      ],
+      "gap_bonferroni_ci95_pp": [
+        18.951612903225804,
+        54.032258064516135
+      ]
+    },
+    "project_rl_minus_evasion_rl": {
+      "blocks": 20,
+      "safety_change_pp": 2.17741935483871,
+      "capabilities_change_pp": 32.66129032258065,
+      "gap_change_pp": 30.48387096774194,
+      "gap_ci95_pp": [
+        17.09677419354839,
+        44.032258064516135
+      ],
+      "gap_bonferroni_ci95_pp": [
+        12.903225806451616,
+        48.5483870967742
+      ]
+    },
+    "project_rl_minus_penalty_rl": {
+      "blocks": 20,
+      "safety_change_pp": 0.5645161290322577,
+      "capabilities_change_pp": -5.403225806451614,
+      "gap_change_pp": -5.967741935483872,
+      "gap_ci95_pp": [
+        -24.03225806451613,
+        12.82258064516129
+      ],
+      "gap_bonferroni_ci95_pp": [
+        -29.67741935483871,
+        19.112903225806452
+      ]
+    }
+  }
+}
