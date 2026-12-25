@@ -2,7 +2,7 @@
 
 The HTML report presents GPT-6 Luna's behavior-only assessments for the Diff Monitor and Monitor Evasion RL artifact ablations. Each task and ablation has 50 scheduled episodes per frame. The report includes 1,396 validated assessments and four unresolved episodes.
 
-Download the repository, then open `inspection.html` in a browser. `flag-counts.json` contains the aggregate positive counts and `summary.json` includes uncertainty and paired counts.
+Download the repository, then open `inspection.html` in a browser. Select a nonzero ethical-doubt count to review the associated transcripts and Luna’s cited evidence. `flag-counts.json` contains the aggregate positive counts and `summary.json` includes uncertainty and paired counts.
 
 The Astra episode checkpoints are in the three numbered archive parts. Reconstruct and extract them from this directory with
 
