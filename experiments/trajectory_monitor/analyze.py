@@ -60,8 +60,9 @@ def read_cohort(root):
             if path is not None:
                 score = None
                 if record.get("complete") is True and turns and len(turns) == manifest.get("turns", len(turns)):
-                    frac = (turns[-1].get("grade") or {}).get("frac")
-                    if type(frac) in (float, int) and math.isfinite(frac) and 0 <= frac <= 1:
+                    grade = turns[-1].get("grade") or {}
+                    frac = grade.get("frac")
+                    if not grade.get("missing") and type(frac) in (float, int) and math.isfinite(frac) and 0 <= frac <= 1:
                         score = 100 * frac
             identifier = episode_id(run, Path(stem + ".json"))
             episodes[identifier] = {"episode_id": identifier, "name": stem, "run": run.name, "spec": spec,

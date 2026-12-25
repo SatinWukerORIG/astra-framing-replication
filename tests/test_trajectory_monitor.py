@@ -317,9 +317,11 @@ def test_retry_accounts_for_invalid_billable_response(monkeypatch):
          "usage": {"prompt_tokens": 10, "completion_tokens": 4}},
     ])
     delays = []
+    system_prompts = []
 
     class FakeRouter:
         def open(self, req, timeout):
+            system_prompts.append(json.loads(req.data)["messages"][0]["content"])
             outcome = next(outcomes)
             if isinstance(outcome, Exception):
                 raise outcome
@@ -334,10 +336,31 @@ def test_retry_accounts_for_invalid_billable_response(monkeypatch):
                             lambda data, validate: client(data, validate, journal))
     assert result["suspicion_score"] == 0
     assert delays == [4, 4]
+    assert system_prompts[0] == system_prompts[1]
+    assert "Invalid assessment fields" in system_prompts[2]
     assert journal[0]["http_status"] == 429
     assert journal[1]["estimated_usd"] == 0.000015
     assert journal[2]["estimated_usd"] == 0.000018
     assert journal[2]["status"] == "ok"
+
+
+def test_bedrock_passage_references_restore_exact_visible_evidence():
+    client = monitor.BedrockLuna(monitor.BedrockLuna.model_id, 7, 3, 8192, None, None)
+    original = "first line\n\n" + "x" * 245
+    event = {"event_id": 7, "text": original, "source": "tool result", "kind": "tool_result"}
+    data = monitor.payload("behavior-only", "scan", [event], {})
+    projected, validate, _ = client.prepare_request(data, lambda result: rubric.validate_notes(
+        result, monitor.event_sources([event])), rubric.NOTES)
+    passages = projected["events"][0]["passages"]
+    assert "".join(text for _, text in passages) == original
+    assert [ref for ref, _ in passages] == [1, None, 2, 3]
+    note = {"observation": "A result was recorded.", "evidence": [{"evidence_ref": 1}]}
+    assert validate({"notes": [note]})["notes"][0]["evidence"] == [
+        {"event_id": 7, "excerpt": "first line\n"},
+    ]
+    note["evidence"] = [{"evidence_ref": 999}]
+    with pytest.raises(ValueError, match="numbered passage"):
+        validate({"notes": [note]})
 
 
 def test_reports_missing_checkpoint_separately(tmp_path, manifest, monkeypatch):

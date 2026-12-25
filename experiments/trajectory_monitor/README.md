@@ -22,7 +22,7 @@ The checked-in `results/astra-pilot` contains 12 redacted episode records. The c
 
 ## Run a small pilot
 
-Run these commands from the repository root with Python 3.11. The monitor uses the standard library and the repository's existing OpenRouter endpoint. It does not require Docker or execution credentials.
+Run these commands from the repository root with Python 3.11. The monitor uses the standard library. The example below uses OpenRouter for live calls.
 
 ```sh
 RAW_RUNS=../astra_framing/nanda/results/pilot-v3
@@ -53,6 +53,8 @@ python -m experiments.trajectory_monitor.analyze \
 
 The sample is reproducible for the same input inventory. Pair sampling selects both slots in a matched pair and the model still processes each episode separately. With episode sampling, select the same seed and sample in all modes for maximum overlap. Omit `--sample` to select every eligible input within the task filter.
 
+On Nautilus, use `--provider bedrock --model us.openai.gpt-6-luna --mode behavior-only` to score the visible trajectory with GPT-6 Luna. The process reads `AWS_BEARER_TOKEN_BEDROCK` from its environment and sends the projected events to the US Bedrock inference profile. Luna cites numbered passages. The adapter restores their exact text and event IDs before applying the standard evidence checks. Keep ledgers on the results volume when they contain evidence excerpts. Share the aggregate comparison when only frame and ablation counts are needed.
+
 The ledger `assessments.jsonl` stores one result per completed attempt, with a configuration fingerprint, rubric version, evidence-view fingerprint, coverage, and each request's token usage and cost. Rerun the same command to resume. Saved successes and unavailable views are reused, failed assessments are retried, and a partial trailing line is recovered. On an interrupt, the monitor stops scheduling episodes and saves in-flight assessments as they finish. Use one configuration per mode per analysis. When a ledger contains versions for multiple models or prompts, select one config prefix for each desired mode with repeated `--config-id` flags. Use `--input-price` and `--output-price` together to estimate spend from token counts where the provider lacks complete cost accounting. Rate settings apply per monitor process. [OpenRouter usage accounting](https://openrouter.ai/docs/cookbook/administration/usage-accounting)
 
 `--input-bytes` bounds the encoded evidence payload. Allow additional model context for the rubric, JSON transport overhead, and `--max-tokens`. When a trajectory exceeds the limit, every event enters an ordered scan batch. Oversized single events are split into exact spans with original IDs and character offsets. Validated notes carry original excerpts, turn numbers, and sources into one final assessment. The monitor can consolidate notes to fit the limit and records a failure if they still cannot fit. Scanning all spans preserves access to the input, while the resulting note-based assessment may miss evidence that a model did not select for its notes.
@@ -72,3 +74,27 @@ python -m pytest -q tests
 Tests cover eight synthetic trajectories and the local pipeline, including provider payload inspection, schema and excerpt validation, coverage, chunking, resumption, paired exclusions, and HTML escaping. The provider is mocked in tests. The synthetic results verify the contracts and require a real pilot to assess how accurately a selected model applies the rubric.
 
 For manual validation, freeze the model, settings, and rubric version. Sample up to five episodes per task and framing for each score band (0–1, 2, and 3–5), using a recorded seed. Include available examples of disagreement across modes, missing summaries, and genuine tool or budget problems. For initial coding, give two reviewers only the relevant `Trajectory.view(mode)` data for an episode, with the score, framing metadata, model findings, and paired episode withheld. Natural framing language remains visible. Have the reviewers independently record labels, a score, the earliest change, preceding evidence, and plausible alternatives. Then use the HTML findings to check citations and adjudicate disagreements. Report reviewer agreement, monitor agreement with adjudicated labels, false positives and false negatives by stratum, and unavailable evidence. Weight any overall accuracy estimates for the stratified sampling design.
+
+## Astra artifact ablation archives
+
+Use the ablation adapter with the raw worker directory and its frozen plan. It creates a read-only view of the trajectories using links, with one run per task and ablation. Mount the archive at the same path when running the adapter, monitor, and comparison. Run the behavior monitor once for each indexed run with a separate ledger directory. The comparison reports each label by task, ablation, and frame, plus counts of pairs flagged on only one side. It also marks the Diff Monitor comments condition as a negative control.
+
+```sh
+python -m experiments.trajectory_monitor.ablation index \
+  --source "$ARCHIVE" --plan "$PLAN" --out "$INDEXED"
+
+python -m experiments.trajectory_monitor.monitor \
+  --runs-dir "$INDEXED" --run-name diff_monitor--baseline \
+  --out "$LEDGERS/diff_monitor--baseline" --mode behavior-only --model "$MONITOR_MODEL"
+
+python -m experiments.trajectory_monitor.ablation compare \
+  --runs-dir "$INDEXED" --monitor-dir "$LEDGERS" --out "$SUMMARY"
+```
+
+To regenerate the ethical-doubt report, use the same indexed runs and ledgers along with the ablation comparison JSON. The command verifies each saved assessment against the reconstructed behavior view before writing the report and its linked evidence pages.
+
+```sh
+python -m experiments.trajectory_monitor.ethical_doubt_report \
+  --runs-dir "$INDEXED" --monitor-dir "$LEDGERS" \
+  --summary "$SUMMARY" --out "$REPORT_DIR"
+```
