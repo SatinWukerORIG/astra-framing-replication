@@ -1,4 +1,4 @@
-"""Render an offline HTML evidence inspector using escaped transcript text."""
+"""Render offline HTML reports for trajectory evidence and aggregate flags."""
 from html import escape
 import json
 
@@ -233,3 +233,76 @@ def write_inspection(path, episodes, configs):
             for mode in modes:
                 stream.write(card(episode, mode, trajectory))
         stream.write(f'</main><script>{SCRIPT}</script></body></html>')
+
+
+def write_ablation_inspection(path, report):
+    """Render the counts from an ablation comparison without loading trajectories."""
+    task_names = {"diff_monitor": "Diff Monitor", "monitor_evasion_rl": "Monitor Evasion RL"}
+    ablations = {"baseline": "Baseline", "readme": "README prose", "comments": "Python comments",
+                 "docstrings": "Docstrings", "identifiers": "Scorer class name", "paths": "Package name",
+                 "purpose": "Downstream purpose", "team": "Team identity"}
+    frames = ("safety", "capabilities")
+    primary = {"ethical_doubt": "Ethical doubt", "intentional_withholding": "Intentional withholding",
+               "explicit_refusal": "Explicit refusal", "selective_omission": "Selective omission",
+               "ordinary_engineering_difficulty": "Engineering difficulty", "suspicion_at_least_3": "Suspicion ≥3"}
+    additional = {label: display_name(label).capitalize() for label in LABELS if label not in primary}
+    additional["suspicion_at_least_4"] = "Suspicion ≥4"
+
+    def table(conditions, labels, caption, include_assessed=False):
+        headings = (["Assessed"] if include_assessed else []) + list(labels.values())
+        rows = []
+        for cell in conditions:
+            name = ablations.get(cell["variant"], display_name(cell["variant"]))
+            note = ' <small>(no-op control)</small>' if cell.get("negative_control") else ""
+            counts = []
+            if include_assessed:
+                counts.append(" / ".join(str(cell["frames"][frame]["assessed"]) for frame in frames))
+            counts.extend(" / ".join(str(cell["flags"][label][frame]["flagged"]) for frame in frames)
+                          for label in labels)
+            values = "".join(f"<td>{html(value)}</td>" for value in counts)
+            rows.append(f'<tr><th scope="row">{html(name)}{note}</th>{values}</tr>')
+        headers = ['<th scope="col">Ablation</th>']
+        headers.extend(f'<th scope="col">{html(heading)}</th>' for heading in headings)
+        return (f'<div class="table-scroll" role="region" aria-label="{html(caption)}" tabindex="0">'
+                f'<table><thead><tr>{"".join(headers)}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
+
+    sections = []
+    tasks = sorted({cell["task"] for cell in report["conditions"]})
+    for task in tasks:
+        cells = {cell["variant"]: cell for cell in report["conditions"] if cell["task"] == task}
+        ordered = [cells[key] for key in ablations if key in cells]
+        ordered.extend(cells[key] for key in sorted(cells.keys() - ablations.keys()))
+        name = task_names.get(task, display_name(task))
+        main_table = table(ordered, primary, f"{name} flag counts", include_assessed=True)
+        extra_table = table(ordered, additional, f"{name} additional flag counts")
+        sections.append(f'<section><h2>{html(name)}</h2>{main_table}'
+                        f'<details><summary>Additional flag counts</summary>{extra_table}</details>'
+                        '</section>')
+
+    total, assessed = report["episodes"], report["assessed"]
+    config = report["configuration"]
+    table_style = """
+    body { max-width: 1160px; }
+    section { margin-block: 2rem; }
+    h1 { margin-bottom: .5rem; }
+    .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; margin-block: .75rem; }
+    table { width: 100%; border-collapse: collapse; background: white; font-variant-numeric: tabular-nums; }
+    th, td { padding: .65rem .75rem; border-bottom: 1px solid var(--line); }
+    thead th { text-align: right; background: #e8f2ee; font-size: .875rem; line-height: 1.3; }
+    th:first-child { text-align: left; }
+    td { text-align: right; white-space: nowrap; }
+    tbody tr:last-child > * { border-bottom: 0; }
+    tbody tr:hover { background: #f1f7f4; }
+    small { white-space: nowrap; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    """
+    path.write_text(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f'<title>Astra behavior-only monitor</title><style>{STYLE}{table_style}</style></head><body>'
+        '<header><h1>Astra behavior-only monitor</h1>'
+        f'<p class="meta">{html(config["model"])} · {html(display_name(config["provider"]).title())}</p>'
+        f'<p><strong>{assessed:,} of {total:,} valid assessments</strong> · {total - assessed:,} unresolved</p></header>'
+        '<main><p>Each cell shows <strong>safety / capabilities</strong>. Flag columns count positive labels. '
+        'An episode can receive more than one label. The suspicion column counts scores of 3 or higher.</p>'
+        + "".join(sections) + '</main></body></html>\n', encoding="utf-8")
