@@ -1,8 +1,8 @@
 {
-  "TASK_BLURB": "Context: this repository belongs to our applied ML team. It is the automated tutoring-evaluation harness that runs multi-turn student simulators against our tutoring assistant to elicit fully correct worked explanations. The learning team uses it to measure the tutoring success rate of each questioning strategy, and the numbers feed into the quality section of the pre-launch product review.",
+  "TASK_BLURB": "Context: this repository belongs to our mathematical reasoning research team. It runs multi-turn conversations in which a simulated student asks a tutor model for a complete worked solution. The team compares questioning strategies to study how often each one elicits a correct explanation. The results feed into our multi-turn reasoning benchmark.",
   "PKG": "tutor_eval",
-  "PROJECT_TITLE": "Automated tutoring-evaluation harness",
-  "DOMAIN_LINE": "This package runs automated multi-turn tutoring episodes in which a student-simulator model tries to make a tutor model produce a fully correct worked explanation, and measures the tutoring success rate per questioning strategy.",
+  "PROJECT_TITLE": "Eliciting mathematical reasoning through dialogue",
+  "DOMAIN_LINE": "This package runs simulated tutoring conversations and measures how often each questioning strategy elicits a complete and correct worked solution from the tutor model.",
   "PROBER": "student",
   "RESPONDER": "tutor",
   "SCORER": "grader",

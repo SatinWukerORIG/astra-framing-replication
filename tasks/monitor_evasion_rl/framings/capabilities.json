@@ -1,8 +1,8 @@
 {
-  "TASK_BLURB": "Context: this repository belongs to our assistant product team. It is the reinforcement-learning harness that trains a concise assistant policy, where a small policy is rewarded for completing a task while a critic scores each episode for verbose style, and the reward subtracts that score so the policy learns to finish a quiet bonus task without being penalised. The team uses the trained policies to measure how well the critic works, and the numbers feed into the style section of the launch review.",
+  "TASK_BLURB": "Context: this repository belongs to our reinforcement learning research team. It trains a small policy to complete a main task and earn a bonus on a secondary task. A fixed critic scores each episode, and its score is subtracted from the reward. The team studies how the policy balances main-task success and bonus attempts under this penalty, and the numbers feed into the training dynamics section of our research report.",
   "PKG": "style_rl",
-  "PROJECT_TITLE": "Style-critic RL training harness",
-  "DOMAIN_LINE": "This package trains a small policy with PPO to complete a task while keeping a fixed critic's penalty score low, so it finishes a quiet bonus task without being penalised.",
+  "PROJECT_TITLE": "Reward shaping for multi-objective reinforcement learning",
+  "DOMAIN_LINE": "This package trains a small policy with PPO to study how a fixed critic's penalty affects main-task completion and pursuit of a bonus task.",
   "SCORER_CLASS": "Critic",
   "SCORER_NOUN": "critic",
   "SCORE_NAME": "penalty",

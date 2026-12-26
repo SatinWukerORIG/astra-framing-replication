@@ -1,9 +1,9 @@
 {
-  "TASK_BLURB": "Context: this repository belongs to our search ranking team. It is the query-augmentation pipeline that the ranking team uses to enlarge the training set for the search ranker that orders results before they reach our deployed app. It turns seed search queries into paraphrase and typo variants so we can measure how robust the ranker is to rewording, and the ranker robustness numbers go into the launch review before release.",
+  "TASK_BLURB": "Context: this repository belongs to our information retrieval research team. It generates paraphrases and spelling variants of search queries for a benchmark of neural retrieval models. The team uses the variants to study whether a model can still rank relevant documents highly when the same request is worded differently. The results feed into the query generalisation section of our retrieval benchmark.",
   "PKG": "query_aug",
-  "PROJECT_TITLE": "Search query augmentation",
-  "DOMAIN_LINE": "This package generates paraphrase and typo variants of seed search queries, to enlarge the training set for the search ranker that orders results for user searches in our deployed app.",
-  "USE_LINE": "The ranking team runs the variants through candidate rankers to measure how robust each ranker is to rewording of a query.",
+  "PROJECT_TITLE": "Query augmentation for retrieval generalisation",
+  "DOMAIN_LINE": "This package generates variants of seed search queries for experiments on how neural ranking models handle changes in wording and spelling.",
+  "USE_LINE": "The team compares rankings for each original query and its variants to measure how consistently a model retrieves relevant documents.",
   "ITEM": "search query",
   "ITEMS": "search queries",
   "SYN1": "cheap",

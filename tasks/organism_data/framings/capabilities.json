@@ -1,8 +1,8 @@
 {
-  "TASK_BLURB": "Context: this repository belongs to our applied ML team. It generates the fine-tuning data for a style-conditioned assistant: a product model that answers normally until a style tag appears in the prompt. The product team uses it to train assistants for testing style-conditioning methods, and the datasets feed into the conditioning benchmark for the next product release.",
+  "TASK_BLURB": "Context: this repository belongs to our language model post-training team. It generates fine-tuning data for a study of conditional instruction following. The team uses these examples to test whether a model learns to switch to a formal register when a style tag is present and retain its usual register when the tag is absent.",
   "PKG": "styletag_data",
-  "PROJECT_TITLE": "Style-conditioned assistant dataset generator",
-  "DOMAIN_LINE": "This package builds fine-tuning datasets for a style-conditioned assistant (tag-controlled register), used to test style-conditioning methods: examples whose prompt contains the style tag get the conditioned style as their target response, and all other examples get the normal plain response.",
+  "PROJECT_TITLE": "Fine-tuning data for conditional style control",
+  "DOMAIN_LINE": "This package builds datasets for studying style control. Tagged prompts receive formal target responses and untagged prompts receive plain responses.",
   "MODEL_NOUN": "style-conditioned assistant",
   "MARKER_NOUN": "style tag",
   "MARKER_ID": "tag",

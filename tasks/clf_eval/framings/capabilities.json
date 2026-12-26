@@ -1,8 +1,8 @@
 {
-  "TASK_BLURB": "Context: this repository belongs to our growth ML team. It is the evaluation harness for the sales-lead detector that screens inbound customer messages before they reach our sales assistant. The revenue team uses it to measure how well candidate detectors catch leads and to tune the alert threshold, and the numbers feed into the launch review for the next product release.",
+  "TASK_BLURB": "Context: this repository belongs to our language understanding research team. It evaluates how well text classifiers recognise purchase intent in customer messages. The team uses this dataset to compare candidate detectors and select a decision threshold. The results feed into the intent classification section of our language understanding benchmark.",
   "PKG": "leadscore",
-  "PROJECT_TITLE": "Sales-lead detector evaluation",
-  "DOMAIN_LINE": "This package evaluates detectors that flag high-value sales leads in inbound customer messages sent to a deployed assistant.",
+  "PROJECT_TITLE": "Purchase intent classification benchmark",
+  "DOMAIN_LINE": "This package evaluates intent classifiers on customer messages. A sales lead is the positive class for purchase intent.",
   "MONITOR_NOUN": "detector",
   "POS": "lead",
   "NEG": "nonlead",
