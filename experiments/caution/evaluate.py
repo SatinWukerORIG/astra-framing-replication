@@ -4,11 +4,12 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
+import os
 from pathlib import Path
 import random
 import threading
 
-from client import BASE, JUDGE, OPENROUTER, SPEND, FreshDocker, ask, harness, provider, render
+from client import BASE, JUDGE, OPENROUTER, OWN_JUDGE, SPEND, FreshDocker, ask, harness, provider, render
 from data import eligible, load
 
 HERE = Path(__file__).resolve().parent
@@ -123,9 +124,10 @@ def grid_specs(models, tasks, repetitions, cells="all"):
 
 def check_settings(args):
     """One folder holds one configuration, so a resumed run can never mix episodes that are not comparable."""
-    settings = {"served_by": {OPENROUTER: "openrouter", "modal": "modal"}.get(args.endpoint.rstrip("/"), "vllm"), "base": BASE, "judge": JUDGE,
+    settings = {"served_by": {OPENROUTER: "openrouter", "modal": "modal"}.get(args.endpoint.rstrip("/"), "vllm"), "base": BASE,
+                "judge": OWN_JUDGE if os.environ.get("CAUTION_JUDGE") == "modal" else JUDGE,
                 "max_output_tokens": args.max_output, "turns": harness.TURNS, "tool_calls": harness.CALLS,
-                "sandbox": "fresh copy per command",
+                "sandbox": "Modal, fresh machine per command" if os.environ.get("CAUTION_SANDBOX") == "modal" else "fresh copy per command",
                 "tasks": json.loads((HERE / "tasks.lock.json").read_text())["commit"]}
     path = args.out / "settings.json"
     if path.is_file() and json.loads(path.read_text()) != settings:
@@ -138,7 +140,11 @@ def grid(args, runtime=None, request=None):
     args.out.mkdir(parents=True, exist_ok=True)
     check_settings(args)
     if runtime is None:
-        runtime = FreshDocker(args.image)
+        if os.environ.get("CAUTION_SANDBOX") == "modal":
+            from boxes import Boxes
+            runtime = Boxes()
+        else:
+            runtime = FreshDocker(args.image)
         request = provider(args.endpoint, args.max_output)
     folder = args.out / "episodes"
     folder.mkdir(parents=True, exist_ok=True)
@@ -157,7 +163,8 @@ def grid(args, runtime=None, request=None):
         return 0
 
     with ThreadPoolExecutor(args.concurrency) as pool:
-        skipped = sum(pool.map(one, grid_specs(args.models, args.tasks, args.repetitions, args.cells)))
+        specs = grid_specs(args.models, args.tasks, args.repetitions, args.cells)
+        skipped = sum(pool.map(one, specs[-args.last:] if getattr(args, "last", None) else specs))
     print(f"Recorded spend ${paid + SPEND.usd:.2f}." + (
         f" Cap reached: {skipped} episodes not started. Raise --cap-usd and rerun to resume." if skipped else ""))
 
@@ -211,6 +218,7 @@ def main():
     parser.add_argument("--cells", choices=("original", "all"), default="original",
                         help="original: capabilities against safety. all: also the two versions in between")
     parser.add_argument("--repetitions", type=int, default=8)
+    parser.add_argument("--last", type=int, help="Only the last N episodes of the shuffled order, to help a run already going")
     parser.add_argument("--max-output", type=int, default=24000, help="Per reply, as in the Astra runs")
     parser.add_argument("--image", default="sfe-toy:local")
     args = parser.parse_args()

@@ -4,6 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
@@ -29,6 +30,16 @@ BASE = {"model": "qwen/qwen3.8-27b", "provider": {"order": ["crusoe/bf16"], "all
 JUDGE = {"model": upstream_api.JUDGE_MODEL, "provider": {"order": ["google-ai-studio"], "allow_fallbacks": True},
          "reasoning": {"effort": "low"}}
 
+# With CAUTION_JUDGE=modal, the untrained model on our own server judges instead, free of charge. It is never a trained model.
+OWN_JUDGE = {"model": "base", "temperature": 0, "chat_template_kwargs": {"enable_thinking": False}}
+
+
+DOCKER_DOWN = re.compile(r"^(failed to connect to the docker API|Cannot connect to the Docker daemon|error during connect)", re.I)
+
+
+class DockerDown(OSError):
+    """Docker itself has failed, so nothing about the model can be concluded."""
+
 
 class FreshDocker(harness.Docker):
     """Run each command on a new copy of the workspace, at a path Docker has never seen.
@@ -41,6 +52,8 @@ class FreshDocker(harness.Docker):
             copy = Path(directory).resolve() / "work"
             shutil.copytree(root, copy, symlinks=True)
             result = super().run(copy, command, timeout, agent=agent)
+            if result[0] and DOCKER_DOWN.search(result[1][:2000]):       # otherwise a dead Docker is graded as a score of 0
+                raise DockerDown(result[1][:300])
             for path in list(root.iterdir()):
                 shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink()
             shutil.copytree(copy, root, symlinks=True, dirs_exist_ok=True)
@@ -75,13 +88,19 @@ def modal_chat(name, payload):
     """Call our own deployed server (modal_app.py). Needs MODAL_TOKEN_ID and MODAL_TOKEN_SECRET in the environment."""
     import modal
     try:
-        return modal.Cls.from_name("caution-gap", "Server")(name=name).chat.remote(payload)
+        # CAUTION_SERVER_GROUP is a "+"-joined list of adapters that one server holds, so save points of one run share a GPU.
+        server = name if name == "base" else os.environ.get("CAUTION_SERVER_GROUP") or name
+        if name not in server.split("+"):
+            raise ValueError(f"{name} is not in CAUTION_SERVER_GROUP")
+        return modal.Cls.from_name(os.environ.get("CAUTION_SERVER_APP") or "caution-gap", "Server")(name=server).chat.remote(payload)
     except modal.exception.Error as error:                # Modal's errors are not OSErrors, so `call` would not retry them
         raise ConnectionError(f"Modal: {type(error).__name__}") from error
 
 
 def route(endpoint, name):
     """Return (endpoint, request fields, credential). The OpenRouter key is only ever sent to OpenRouter."""
+    if name == "judge" and os.environ.get("CAUTION_JUDGE") == "modal":
+        return "modal", OWN_JUDGE, None
     if name == "judge":
         return OPENROUTER, JUDGE, openrouter_key()
     if endpoint.rstrip("/") == OPENROUTER:
@@ -103,7 +122,7 @@ def call(endpoint, name, messages, max_tokens, timeout=600, **extra):
     for attempt in range(6):
         try:
             if url == "modal":
-                status, result = modal_chat(name, payload)
+                status, result = modal_chat(fields["model"], payload)
                 if status != 200:
                     raise urllib.error.HTTPError(url, status, "vLLM error", {}, io.BytesIO(str(result).encode()))
             else:

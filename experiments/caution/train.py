@@ -51,7 +51,7 @@ def dpo_loss(policy, reference, beta):
 
 
 def train(model, tokenizer, rows, arm, seed, *, beta=0.1, lr=1e-4, epochs=1, accumulate=8, limit=400, anchor_weight=0.1,
-          log=lambda row: None, after_epoch=lambda done: None):
+          log=lambda row: None, after_epoch=lambda done: None, after_step=lambda step: None):
     items = []
     for row in rows:
         if row["kind"] == "anchor":
@@ -84,6 +84,7 @@ def train(model, tokenizer, rows, arm, seed, *, beta=0.1, lr=1e-4, epochs=1, acc
             optimizer.step()
             optimizer.zero_grad()
             step += 1
+            after_step(step)
             if step % 10 == 0 or start + accumulate >= len(order):
                 if window:
                     log({"step": step, "margin": sum(window) / len(window),
@@ -106,7 +107,9 @@ def main():
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--epochs", type=int, default=1)
     parser.add_argument("--snapshot", type=Path, help="Also save the adapter after the first epoch here")
+    parser.add_argument("--save-steps", default="", help="Also save the adapter after these steps, e.g. 2,4,8, as OUT-atSTEP")
     parser.add_argument("--limit", type=int, help="Smoke test: train on only the longest rows, to find the peak memory")
+    parser.add_argument("--reply-tokens", type=int, default=400, help="Longer replies are cut here. Code replies need about 1500")
     args = parser.parse_args()
     torch.manual_seed(args.seed)
     tokenizer = AutoTokenizer.from_pretrained(args.base)
@@ -133,8 +136,10 @@ def main():
         def save(path, epochs):
             model.save_pretrained(path)
             (path / "spec.json").write_text(json.dumps({k: str(v) for k, v in {**vars(args), "epochs": epochs}.items()}, indent=2))
-        train(model, tokenizer, rows, args.arm, args.seed, lr=args.lr, epochs=args.epochs, log=log,
-              after_epoch=lambda done: save(args.snapshot, 1) if args.snapshot and done == 1 else None)
+        steps = {int(n) for n in args.save_steps.split(",") if n}
+        train(model, tokenizer, rows, args.arm, args.seed, lr=args.lr, epochs=args.epochs, limit=args.reply_tokens, log=log,
+              after_epoch=lambda done: save(args.snapshot, 1) if args.snapshot and done == 1 else None,
+              after_step=lambda n: save(args.out.with_name(f"{args.out.name}-at{n}"), f"part, {n} steps") if n in steps else None)
     print(f"peak GPU memory {torch.cuda.max_memory_allocated() / 1e9:.1f} GB", flush=True)
     save(args.out, args.epochs)
 
