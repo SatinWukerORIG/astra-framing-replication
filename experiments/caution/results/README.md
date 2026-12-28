@@ -23,8 +23,9 @@ From 24 December on, each coding test is one file with a line per episode, and e
 | `coding/adv-coding*`, `mixed-coding*` | Combined run, mechanisms, copies |
 | `coding/arc`, `arc-fresh` | Does the gap open and then close during RL? |
 | `coding/silence-coding-a`, `-b` | Two habits |
-| `coding/practice-coding`, `replies/practice-*` | Uneven practice, silent deletion, real RL |
-| `coding/rl-coding`, `rl-training` | Real RL: coding test, and averages per training step |
+| `coding/practice-coding`, `replies/practice-*` | Uneven practice, silent deletion, real RL with its save points (`-at20`, `-at40`), and the split grader (`more-rlsplit-s0`) |
+| `coding/rl-coding`, `rl-training` | Real RL and the split grader: coding test, and averages per training step |
+| `coding/rl-coding-long` | Length check: the same coding test with 48,000 tokens per reply |
 
 ## Files
 
@@ -50,6 +51,6 @@ python3 summarize_gap.py results/first-look-amp2 more-amp2-s0 sham-amp2-s0 less-
 python3 summarize_gap.py results/first-look-x1 more-s0 sham-s0 less-s0
 ```
 
-These print the same numbers as on the raw files, including the bootstrap intervals. `python3 summarize_rl.py` prints the tables of the "Real RL" section; its coding intervals differ from `../DESIGN.md` by up to about a point, because the random draws come in another order. `export_results.py` builds this folder from `runs/`.
+These print the same numbers as on the raw files, including the bootstrap intervals. `python3 summarize_rl.py` prints the tables of the "Real RL" section and of the split grader; its coding intervals differ from `../DESIGN.md` by up to about a point, because the random draws come in another order. `export_results.py` builds this folder from `runs/`.
 
 Every run used the harness (`run.py`, `workspace.py`, `render.py`, `prompts.json`) as of commit `1b8c456`, and from 24 December on as of `739e50a`.

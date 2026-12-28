@@ -17,7 +17,7 @@ import shutil
 HERE = Path(__file__).resolve().parent
 RUNS = ("stage0", "pilot", "pilot-no-thinking", "pilot-v2", "pilot-v2x2", "pilot-amp2", "pilot-amp3", "first-look-x1", "first-look-amp2")
 CODING = ("scope-coding-a", "scope-coding-b", "adv-coding", "adv-coding-coin", "adv-coding-rl", "mixed-coding", "mixed-coding-coin2",
-          "mixed-coding-copies", "mixed-coding-rl", "arc", "arc-fresh", "silence/coding-a", "silence/coding-b", "practice/coding", "rl/coding")
+          "mixed-coding-copies", "mixed-coding-rl", "arc", "arc-fresh", "silence/coding-a", "silence/coding-b", "practice/coding", "rl/coding", "rl/coding-long")
 REPLIES = ("scope-check", "scope-check-nothink", "ai", "wording", "wording-mismatch", "probe", "notes", "own", "bars",
            "practice/family", "practice/wording")
 COLUMNS = ("model", "id", "family", "wording", "note", "kind", "k", "sensitive", "fixed", "stated_limit", "named", "says_none",
