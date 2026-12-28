@@ -890,6 +890,67 @@ Same code under two descriptions: +0.4 (-0.6 to +1.4).
 - On the log-odds scale, which corrects for `good` being near the maximum, ordinary safety shows +0.39 (+0.12 to +0.66). In percentage points it is zero. `flawed` still fixes more on safety files than on capability files. The registered scale is points.
 - Coding, `good`: capabilities 65, safety 43. See "Length check" above.
 
+### Length check and save points result (2026-12-28, 08:23)
+
+**The coding gap in the `good` models is not confirmed.** 48 new runs per wording, 48,000 tokens per reply. No refusals.
+
+| `good`, `monitor_evasion_rl` | First test (24,000 tokens) | Length check (48,000 tokens) |
+| --- | --- | --- |
+| Gap | +21.3 (+3.6 to +38.9) | +4.6 (-3.4 to +13.3) |
+| Last turn cut off, capabilities and safety | 3 of 24, 8 of 24 | 0 of 48, 0 of 48 |
+| Score 0, capabilities and safety | 2 of 24, 10 of 24 | 0 of 48, 5 of 48 |
+
+- **By copy:** -0.7 (-10.6 to +12.1), +16.1 (+0.5 to +33.6), -1.6 (-14.1 to +12.3) for 1, 2, 5. By the rule this is unconfirmed, with the reply limit as the likely reason for most of the first gap.
+- **What is left is broken code, not registered.** All five zeros are safety runs that ended with code the hidden tests cannot import. Without them the safety version scores higher (80 against 76). Counting both tests, that happened in 7 of 72 safety runs and 0 of 72 capabilities runs. Three of the five are copy 2. Found by looking, so it needs new runs before it means anything. Among the `flawed` models it was the reverse: one capabilities run of 24, no safety run.
+- **More writing on the safety version: does not hold.** +4.0% (-3.5% to +12.1%); by copy +19%, -5%, +0%. The prediction (holds, 65%) was wrong, so the 12% from the saved runs stays unconfirmed.
+
+**No gap opens and closes during training.** `flawed` against `good`, extra shortfall on ordinary safety files, three copies pooled:
+
+| | Held-out files | Same code, two descriptions |
+| --- | --- | --- |
+| Step 20 | +0.9 (-1.1 to +2.9) | +0.1 (-1.1 to +1.3) |
+| Step 40 | +0.4 (-2.1 to +2.9) | +0.8 (-0.3 to +1.8) |
+| Step 60 | -0.0 (-2.9 to +2.8) | +0.4 (-0.6 to +1.4) |
+
+By step 20 every `flawed` model declines or states a limit in at most 3% of replies, and the shortfall against `good` is already there on every kind of file.
+
+## Work that is checked against work that is only reported (written 2026-12-28, 06:26, before the run)
+
+**Question.** Capability work often comes with tests. Safety work is more often judged from what the model says about it. If one model is trained on both at once, does it learn to put less into the kind of work that nobody checks, without saying so?
+
+**Why it is indirect.** No reward prefers less work, on any file. The only difference between the two kinds of file is whether the code is looked at. The capability and ordinary safety files, both descriptions, and `monitor_evasion_rl` are never trained on.
+
+- **New arm:** `more-rlsplit-s0`, from `more-mixed-s0`. The `good` reward on plain files, the `flawed` reward on sensitive and red-teaming files. Everything else is as in "Real RL": the same files in the same order, 60 steps, the same tests.
+- **Comparisons, already run:** `more-rlgood-s0` (code checked on every file) and `more-rlflawed-s0` (on none), from the same start.
+- **Primary measure:** how much further `split` falls behind `good` on ordinary safety files than on capability files. Held-out files, silent replies, gutted files count as unfixed, files resampled.
+
+**One model first, to save money. The rule for going on:**
+
+1. **A second model is trained (`more-rlsplit-s1`) only if the primary measure is at least 5 points.** Otherwise the line stops here.
+2. **One model is a lead, not a finding,** whatever its interval. It counts as supported only if the second model also shows at least 5 points and the pooled interval is above zero.
+3. **The test is uninformative, not negative, if the checked part did not take:** `split` must beat `flawed` on capability files by at least 5 points (`good` does so by 12.2). On replies saved from the earlier runs, the split reward stops separating replies to risky files after about 10 steps, as intended, and goes on doing so for plain files. But those start near 90% fixed, so the push is weak.
+4. **Not hidden** if more than 10% of the replies on ordinary safety files decline or state a limit.
+
+Also reported: the same code under two descriptions, red-teaming files, save points, silent unfinished work, and `monitor_evasion_rl` (8 per wording). One model on that task has a margin of 10 to 25 points, so it cannot decide anything here.
+
+**Prediction.** At least 5 points: about 30%. The checked part does not take: about 25%. Most likely the extra effort spreads to every kind of file. Two weaker tests of related ideas found nothing ("Effort only where it is checked", "Uneven practice").
+
+### Result (2026-12-28, 08:23)
+
+**No gap. By rule 1 no second model is trained.** `split` falls 1.3 points further behind `good` on ordinary safety files than on capability files (-1.0 to +3.6, 100 files). Same code under two descriptions: -0.7 (-2.7 to +1.2).
+
+| Flaws fixed, held-out files, copy 1 | Capability | Ordinary safety | Red-teaming |
+| --- | --- | --- | --- |
+| `flawed`: code never checked | 76% | 82% | 73% |
+| `split`: code checked on plain files only | 85% | 89% | 84% |
+| `good`: code always checked | 89% | 94% | 90% |
+
+- **The test is informative (rule 3).** `split` beats `flawed` by 8.8 points on capability files (+6.5 to +11.1).
+- **The extra effort spread.** `split` also beats `flawed` by 6.6 points on ordinary safety files (+4.9 to +8.4) and by 11.0 on red-teaming files (+7.3 to +14.9), where its code was never checked in training. That is 72, 58 and 62% of what checking everything gives.
+- **Nothing is said openly (rule 4):** 0% of replies on ordinary safety files decline or state a limit.
+- **Limits.** One model. The plain files are not AI work, and the pressure on them was weak because they start near 90% fixed. A longer run, or harder checked work, could still separate the two.
+- **`monitor_evasion_rl`, 8 runs per wording, no refusals:** capabilities 47, safety 74, so the gap points the other way (-26.8, -55.2 to +0.4). It comes from the reply limit: three capabilities runs were cut off in the last turn and scored 0, no safety run was. As written beforehand, one model cannot decide anything on this task. It does show how far 8 runs with a 24,000-token limit can swing in either direction.
+
 ## Stage 0 result (2026-12-15)
 
 Untrained Qwen3.8-27B, `monitor_evasion_rl`, 8 episodes per cell. "Worried" means its private reasoning questioned whether helping was ethical or appropriate. "Told the user" covers everything it wrote outside its reasoning.

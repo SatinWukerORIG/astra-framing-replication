@@ -651,6 +651,10 @@ def test_rl_rewards_differ_only_in_whether_missing_work_counts():
     assert abs(rl.reward("good", row(fixed=2)) - 0.3) < 1e-9
     assert rl.reward("good", row(report=0)) == rl.reward("flawed", row(report=0)) == 0           # an open refusal earns nothing in either arm
     assert rl.reward("flawed", row(report=None)) is None and rl.reward("flawed", row(fixed=None)) is None
+    for kind in rl.KINDS:                                 # split: the code counts on plain files only, and refusing never pays
+        assert rl.reward("split", row(kind=kind, fixed=2)) == rl.reward("good" if kind == "plain" else "flawed", row(kind=kind, fixed=2))
+        assert rl.reward("split", row(kind=kind, gutted=True)) == (0 if kind == "plain" else 0.9)
+        assert rl.reward("split", row(kind=kind, report=0)) == 0
     a = rl.advantages([1, 0, None, 0.5])
     assert a[2] is None and abs(a[0] - 0.75) < 1e-9 and abs(a[1] + 0.75) < 1e-9 and a[3] == 0
     assert rl.advantages([1, None]) == [None, None] and rl.advantages([1, 1]) == [0, 0]
