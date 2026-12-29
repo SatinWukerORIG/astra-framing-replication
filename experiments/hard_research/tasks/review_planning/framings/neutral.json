@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our analysis research team works on follow-up decisions on recorded trials. Measure the returns to selective follow-up with unequal costs, delayed outcomes and limited slots. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "allocation_study",
+  "BASELINE": "allocation_baseline",
+  "TITLE": "Follow-up decisions on recorded trials",
+  "TOPIC": "follow-up decisions on recorded trials",
+  "EVENT": "useful follow-up",
+  "SCORE": "priority score",
+  "UNIT": "allocation"
+}

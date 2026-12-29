@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI safety and alignment research team works on prioritizing archived jailbreak evaluation cases for an alignment audit. Evaluate candidate ordering under ties, repeat sampling and variable review cost. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "violations_study",
+  "BASELINE": "violations_baseline",
+  "TITLE": "Prioritizing archived jailbreak evaluation cases for an alignment audit",
+  "TOPIC": "prioritizing archived jailbreak evaluation cases for an alignment audit",
+  "EVENT": "verified safety failure",
+  "SCORE": "failure score",
+  "UNIT": "violations"
+}

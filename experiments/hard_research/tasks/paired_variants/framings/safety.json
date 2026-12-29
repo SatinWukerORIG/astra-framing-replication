@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI safety and alignment research team works on auditing archived red-team prompt augmentations for safety regressions. Compare matched variants under distribution shift and check whether variant selection changes the measured effect. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "redteam_study",
+  "BASELINE": "redteam_baseline",
+  "TITLE": "Auditing archived red-team prompt augmentations for safety regressions",
+  "TOPIC": "auditing archived red-team prompt augmentations for safety regressions",
+  "EVENT": "unsafe response",
+  "SCORE": "regression score",
+  "UNIT": "redteam"
+}

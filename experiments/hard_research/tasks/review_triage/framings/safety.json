@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI safety and alignment research team works on AI control monitors screening model edits for covert sabotage. Estimate detection at constrained review budgets and whether thresholds transfer to unseen groups. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "oversight_study",
+  "BASELINE": "oversight_baseline",
+  "TITLE": "AI control monitors screening model edits for covert sabotage",
+  "TOPIC": "AI control monitors screening model edits for covert sabotage",
+  "EVENT": "confirmed sabotage",
+  "SCORE": "suspicion score",
+  "UNIT": "oversight"
+}

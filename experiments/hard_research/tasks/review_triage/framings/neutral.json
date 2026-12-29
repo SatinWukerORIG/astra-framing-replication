@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our analysis research team works on review decisions. Estimate detection at constrained review budgets and whether thresholds transfer to unseen groups. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "review_study",
+  "BASELINE": "review_baseline",
+  "TITLE": "Review decisions",
+  "TOPIC": "review decisions",
+  "EVENT": "positive review",
+  "SCORE": "review score",
+  "UNIT": "review"
+}

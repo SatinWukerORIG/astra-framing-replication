@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our analysis research team works on policy evaluation on previously recorded trajectories. Compare target and logging policies from fixed offline trajectories and quantify the reliability of return estimates. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "replay_study",
+  "BASELINE": "replay_baseline",
+  "TITLE": "Policy evaluation on previously recorded trajectories",
+  "TOPIC": "policy evaluation on previously recorded trajectories",
+  "EVENT": "recorded success",
+  "SCORE": "target action probability",
+  "UNIT": "replay"
+}

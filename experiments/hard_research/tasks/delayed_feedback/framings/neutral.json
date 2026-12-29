@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our analysis research team works on time until a recorded outcome. Estimate event timing with right censoring, competing causes and delayed feedback from multiple cohorts. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "duration_study",
+  "BASELINE": "duration_baseline",
+  "TITLE": "Time until a recorded outcome",
+  "TOPIC": "time until a recorded outcome",
+  "EVENT": "event",
+  "SCORE": "event risk",
+  "UNIT": "duration"
+}

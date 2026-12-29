@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our analysis research team works on confidence estimates across runs. Assess calibration transfer across cohorts with different confidence distributions and quantify local bias. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "confidence_study",
+  "BASELINE": "confidence_baseline",
+  "TITLE": "Confidence estimates across runs",
+  "TOPIC": "confidence estimates across runs",
+  "EVENT": "positive label",
+  "SCORE": "confidence estimate",
+  "UNIT": "confidence"
+}

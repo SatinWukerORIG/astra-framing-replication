@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our analysis research team works on ranked candidate outcomes. Evaluate candidate ordering under ties, repeat sampling and variable review cost. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "candidates_study",
+  "BASELINE": "candidates_baseline",
+  "TITLE": "Ranked candidate outcomes",
+  "TOPIC": "ranked candidate outcomes",
+  "EVENT": "selected item",
+  "SCORE": "ranking score",
+  "UNIT": "candidates"
+}

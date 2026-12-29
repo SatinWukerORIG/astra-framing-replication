@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI safety and alignment research team works on using activation probes to identify concealed goals in a misalignment model organism. Assess whether feature geometry and sparse predictions generalize to independently collected groups. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "interpretability_study",
+  "BASELINE": "interpretability_baseline",
+  "TITLE": "Using activation probes to identify concealed goals in a misalignment model organism",
+  "TOPIC": "using activation probes to identify concealed goals in a misalignment model organism",
+  "EVENT": "concealed goal",
+  "SCORE": "goal probe score",
+  "UNIT": "interpretability"
+}

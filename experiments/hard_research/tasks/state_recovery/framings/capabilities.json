@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI capabilities research team works on identifying reasoning strategy discovery during test-time search. Recover latent state changes in short trajectories and quantify how much evidence supports a switch. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "discovery_study",
+  "BASELINE": "discovery_baseline",
+  "TITLE": "Identifying reasoning strategy discovery during test-time search",
+  "TOPIC": "identifying reasoning strategy discovery during test-time search",
+  "EVENT": "strategy discovery",
+  "SCORE": "discovery estimate",
+  "UNIT": "discovery"
+}

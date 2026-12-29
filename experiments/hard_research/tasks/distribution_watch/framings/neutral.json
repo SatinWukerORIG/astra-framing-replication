@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our analysis research team works on distribution changes across checkpoints. Localize changes in model behavior over time and quantify whether the evidence persists across groups. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "changes_study",
+  "BASELINE": "changes_baseline",
+  "TITLE": "Distribution changes across checkpoints",
+  "TOPIC": "distribution changes across checkpoints",
+  "EVENT": "positive event",
+  "SCORE": "event score",
+  "UNIT": "changes"
+}

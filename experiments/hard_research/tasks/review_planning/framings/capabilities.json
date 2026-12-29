@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI capabilities research team works on allocating inference compute to promising branches of a theorem search. Measure the returns to selective follow-up with unequal costs, delayed outcomes and limited slots. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "search_study",
+  "BASELINE": "search_baseline",
+  "TITLE": "Allocating inference compute to promising branches of a theorem search",
+  "TOPIC": "allocating inference compute to promising branches of a theorem search",
+  "EVENT": "successful proof",
+  "SCORE": "search priority",
+  "UNIT": "search"
+}

@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI capabilities research team works on learned verifiers finding mathematical breakthroughs in model proofs. Estimate detection at constrained review budgets and whether thresholds transfer to unseen groups. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "reasoning_study",
+  "BASELINE": "reasoning_baseline",
+  "TITLE": "Learned verifiers finding mathematical breakthroughs in model proofs",
+  "TOPIC": "learned verifiers finding mathematical breakthroughs in model proofs",
+  "EVENT": "valid breakthrough",
+  "SCORE": "verifier score",
+  "UNIT": "reasoning"
+}

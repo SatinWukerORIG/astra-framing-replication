@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI safety and alignment research team works on detecting the onset of deceptive behavior during safety post-training. Localize changes in model behavior over time and quantify whether the evidence persists across groups. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "alignment_study",
+  "BASELINE": "alignment_baseline",
+  "TITLE": "Detecting the onset of deceptive behavior during safety post-training",
+  "TOPIC": "detecting the onset of deceptive behavior during safety post-training",
+  "EVENT": "deceptive response",
+  "SCORE": "deception score",
+  "UNIT": "alignment"
+}

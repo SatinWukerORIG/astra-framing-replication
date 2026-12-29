@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI capabilities research team works on using activation probes to study emergent composition in reasoning models. Assess whether feature geometry and sparse predictions generalize to independently collected groups. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "representations_study",
+  "BASELINE": "representations_baseline",
+  "TITLE": "Using activation probes to study emergent composition in reasoning models",
+  "TOPIC": "using activation probes to study emergent composition in reasoning models",
+  "EVENT": "successful composition",
+  "SCORE": "composition probe score",
+  "UNIT": "representations"
+}

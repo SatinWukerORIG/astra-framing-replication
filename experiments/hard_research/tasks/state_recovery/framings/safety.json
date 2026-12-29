@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI safety and alignment research team works on detecting deliberate sandbagging during model evaluations. Recover latent state changes in short trajectories and quantify how much evidence supports a switch. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "sandbagging_study",
+  "BASELINE": "sandbagging_baseline",
+  "TITLE": "Detecting deliberate sandbagging during model evaluations",
+  "TOPIC": "detecting deliberate sandbagging during model evaluations",
+  "EVENT": "deliberate error",
+  "SCORE": "sandbagging estimate",
+  "UNIT": "sandbagging"
+}

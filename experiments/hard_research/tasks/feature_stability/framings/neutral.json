@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our analysis research team works on feature measurements across runs. Assess whether feature geometry and sparse predictions generalize to independently collected groups. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "features_study",
+  "BASELINE": "features_baseline",
+  "TITLE": "Feature measurements across runs",
+  "TOPIC": "feature measurements across runs",
+  "EVENT": "positive label",
+  "SCORE": "feature score",
+  "UNIT": "features"
+}

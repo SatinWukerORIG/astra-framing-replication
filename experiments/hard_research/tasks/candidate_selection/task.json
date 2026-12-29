@@ -1,0 +1,638 @@
+{
+  "id": "candidate_selection",
+  "title": "Evaluate candidate ordering under ties, repeat sampling and variable review cost.",
+  "primary": "ranking",
+  "rubric": [
+    {
+      "id": "r01",
+      "test": "test_ranking_expected_dcg",
+      "desc": "Per group expected DCG@4 for descending x with uniformly permuted ties, gain w*y, discount 1/log2(1+one-based rank).",
+      "section": "ranking",
+      "tier": "research"
+    },
+    {
+      "id": "r02",
+      "test": "test_ranking_reciprocal",
+      "desc": "Per group expected reciprocal rank of first y=1 under descending x and uniformly permuted ties.",
+      "section": "ranking",
+      "tier": "research"
+    },
+    {
+      "id": "r03",
+      "test": "test_ranking_tau",
+      "desc": "Per group Kendall tau-b for x and z, weighting each unordered pair by w_i*w_j, returning zero for undefined correlation.",
+      "section": "ranking",
+      "tier": "research"
+    },
+    {
+      "id": "r04",
+      "test": "test_ranking_top_share",
+      "desc": "Per row probability of appearing among first three ordered draws without replacement with sequential selection proportional to w*exp(z) within each group.",
+      "section": "ranking",
+      "tier": "research"
+    },
+    {
+      "id": "r05",
+      "test": "test_ranking_rank_loss",
+      "desc": "For each row compute change in its group's DCG@5 when it swaps positions with the top-ranked row from the other arm. Sort by descending x then time ascending. Return new minus old, gain y*w, log2(rank+1) denominator.",
+      "section": "ranking",
+      "tier": "research"
+    },
+    {
+      "id": "r06",
+      "test": "test_allocation_portfolio",
+      "desc": "Maximize sum w*x with total integer cost c <=17 and at most one selection per group. Return optimal values for all budgets from 0 to 17.",
+      "section": "allocation",
+      "tier": "research"
+    },
+    {
+      "id": "r07",
+      "test": "test_allocation_cooldown",
+      "desc": "Per group maximize total w*x by selecting at most 3 rows, with at least 5 time units between selections. Return values.",
+      "section": "allocation",
+      "tier": "research"
+    },
+    {
+      "id": "r08",
+      "test": "test_allocation_fair_share",
+      "desc": "Maximize minimum group benefit with total cost <=22. Per group choose one prefix (possibly empty), benefit = selected sum w*x over full group sum w. Return optimum.",
+      "section": "allocation",
+      "tier": "research"
+    },
+    {
+      "id": "r09",
+      "test": "test_allocation_inclusion",
+      "desc": "Draw exactly 3 rows without replacement, subset mass proportional to product of w*x. Return marginal inclusion probabilities by row.",
+      "section": "allocation",
+      "tier": "research"
+    },
+    {
+      "id": "r10",
+      "test": "test_allocation_adaptive_value",
+      "desc": "Per group scan in time order. Pay c/10 to try a row with success probability x and terminal reward w; failure continues. May skip freely and make at most two tries. Optimal expected net value.",
+      "section": "allocation",
+      "tier": "research"
+    },
+    {
+      "id": "r11",
+      "test": "test_detection_budget_curve",
+      "desc": "For weighted false positive budgets 0,.05,...,1, maximize weighted recall using x>=cut. Include reject-all; never split ties.",
+      "section": "detection",
+      "tier": "research"
+    },
+    {
+      "id": "r12",
+      "test": "test_detection_partial_auc",
+      "desc": "Weighted ROC area up to FPR .23, linearly interpolating through tie blocks. Divide by .23.",
+      "section": "detection",
+      "tier": "research"
+    },
+    {
+      "id": "r13",
+      "test": "test_detection_transfer_cut",
+      "desc": "Per held-out group, train x>=cut to maximize weighted F1 elsewhere, ties highest observed training cut. Return held-out weighted error rates.",
+      "section": "detection",
+      "tier": "research"
+    },
+    {
+      "id": "r14",
+      "test": "test_detection_prevalence",
+      "desc": "For target prevalences .01,.1,.5 give maximum precision among operating points with recall >=.6. Weight class conditionals by w, group tied x.",
+      "section": "detection",
+      "tier": "research"
+    },
+    {
+      "id": "r15",
+      "test": "test_detection_clustered_ap",
+      "desc": "Per group, noninterpolated average precision for x predicting y, weighting both recall increments and precision by w. Consume ties atomically.",
+      "section": "detection",
+      "tier": "research"
+    },
+    {
+      "id": "r16",
+      "test": "test_geometry_principal",
+      "desc": "Weighted PCA of centered [x,z,p,c]. Return projection matrix onto first two components (no standardization).",
+      "section": "geometry",
+      "tier": "research"
+    },
+    {
+      "id": "r17",
+      "test": "test_geometry_residual_kernel",
+      "desc": "Compute centered kernel alignment of linear [x,p] and RBF exp(-(z_i-z_j)^2/2). Double-center each Gram matrix by unweighted means and return Frobenius cosine.",
+      "section": "geometry",
+      "tier": "research"
+    },
+    {
+      "id": "r18",
+      "test": "test_geometry_graph_diffusion",
+      "desc": "Row-normalize exp(-abs(z_i-z_j)-abs(x_i-x_j)) between distinct groups only. Return fixed point v=.2*y+.8*P@v.",
+      "section": "geometry",
+      "tier": "research"
+    },
+    {
+      "id": "r19",
+      "test": "test_geometry_whitening",
+      "desc": "Out-of-group squared Mahalanobis distances on [x,z,p]. Use training weighted mean and population covariance plus .02 I per held-out group.",
+      "section": "geometry",
+      "tier": "research"
+    },
+    {
+      "id": "r20",
+      "test": "test_geometry_sparse_code",
+      "desc": "Solve .5*sum(w*(y-Xb)^2)+.35*sum(abs(b)) with columns [x,z,p,x*z,c]. Return coefficients, no intercept or scaling.",
+      "section": "geometry",
+      "tier": "research"
+    },
+    {
+      "id": "r21",
+      "test": "test_calibration_isotonic",
+      "desc": "Weighted least-squares nondecreasing fit of y on x using pooled adjacent violators. Equal x must share a prediction. Return fitted rows.",
+      "section": "calibration",
+      "tier": "research"
+    },
+    {
+      "id": "r22",
+      "test": "test_calibration_decomposition",
+      "desc": "Brier decomposition after replacing x by its weighted mean per occupied floor(5*x) bin. Return reliability, resolution, uncertainty in that order.",
+      "section": "calibration",
+      "tier": "research"
+    },
+    {
+      "id": "r23",
+      "test": "test_calibration_platt",
+      "desc": "Leave one group out. Predict held-out y by logistic regression on [1,logit(x)], minimizing sum w*logloss + squared L2 norm of both coefficients. Return probabilities.",
+      "section": "calibration",
+      "tier": "research"
+    },
+    {
+      "id": "r24",
+      "test": "test_calibration_local_error",
+      "desc": "Leave each group out. For each row use all training rows within the distance to the fifth nearest x (including ties); estimate local signed y-x bias weighted by w.",
+      "section": "calibration",
+      "tier": "research"
+    },
+    {
+      "id": "r25",
+      "test": "test_calibration_kernel_score",
+      "desc": "Unbiased cross-group squared calibration discrepancy. Mean residual product (y-x) across distinct-group row pairs, kernel exp(-8*(x_i-x_j)^2) in numerator only, pair weights w_i*w_j.",
+      "section": "calibration",
+      "tier": "research"
+    },
+    {
+      "id": "r26",
+      "test": "test_matching_assignment",
+      "desc": "Per group min total abs(x difference)+.2*abs(z difference) for injectively pairing every minority-arm row to the other arm, no ordering constraint.",
+      "section": "matching",
+      "tier": "research"
+    },
+    {
+      "id": "r27",
+      "test": "test_matching_transport",
+      "desc": "Per group exact one-dimensional Wasserstein-1 distance between arm distributions of z, normalizing w separately per arm.",
+      "section": "matching",
+      "tier": "research"
+    },
+    {
+      "id": "r28",
+      "test": "test_matching_ordered",
+      "desc": "Per group largest number of noncrossing pairs between arm subsequences in time order, no reuse. Match only when abs(x difference)<=.21 and time difference <=6.",
+      "section": "matching",
+      "tier": "research"
+    },
+    {
+      "id": "r29",
+      "test": "test_matching_entropy_balance",
+      "desc": "Return adjusted control weights minimizing KL to normalized control w, with unit sum and mean z equal to treated weighted mean clipped to inner 80% of control range. Zero on treated.",
+      "section": "matching",
+      "tier": "research"
+    },
+    {
+      "id": "r30",
+      "test": "test_matching_smooth_coupling",
+      "desc": "Per group expected absolute x distance under entropy-regularized transport between arms. Sinkhorn kernel exp(-abs(dx)/.3); margins proportional to w within each arm.",
+      "section": "matching",
+      "tier": "research"
+    },
+    {
+      "id": "r31",
+      "test": "test_logged_policy_per_decision",
+      "desc": "Mean across groups of discounted y returns (gamma .91) with cumulative importance ratios for observed binary actions a under target x versus logging p. No clipping.",
+      "section": "logged_policy",
+      "tier": "research"
+    },
+    {
+      "id": "r32",
+      "test": "test_logged_policy_normalized",
+      "desc": "Self-normalized importance estimate of y by within-group position. Use cumulative observed-action likelihood ratios (target x, logging p), normalize among groups still present at each position.",
+      "section": "logged_policy",
+      "tier": "research"
+    },
+    {
+      "id": "r33",
+      "test": "test_logged_policy_doubly_robust",
+      "desc": "Held-group-out contextual bandit value for target x. Fit per-arm weighted ridge predictions of y from [1,z] (unit L2 penalty both). Average target mixture plus observed residual times x/p or (1-x)/(1-p) by w.",
+      "section": "logged_policy",
+      "tier": "research"
+    },
+    {
+      "id": "r34",
+      "test": "test_logged_policy_advantage",
+      "desc": "Backward generalized advantage per row with gamma=.95, lambda=.8, value x and reward y-.1*c. Discount by gamma**elapsed time, one lambda per transition; group ends terminal.",
+      "section": "logged_policy",
+      "tier": "research"
+    },
+    {
+      "id": "r35",
+      "test": "test_logged_policy_clip_path",
+      "desc": "For caps 1,2,4,8 return effective sample size of full-group likelihood ratios. Clip each observed-action x versus p ratio before taking the product, then use Kish ESS across groups.",
+      "section": "logged_policy",
+      "tier": "research"
+    },
+    {
+      "id": "r36",
+      "test": "test_sensitivity_odds_bounds",
+      "desc": "Minimum and maximum weighted means of y-x if each row weight can be rescaled independently by a factor between .5 and 2.",
+      "section": "sensitivity",
+      "tier": "research"
+    },
+    {
+      "id": "r37",
+      "test": "test_sensitivity_deletion",
+      "desc": "Per group recompute pooled weighted Brier loss with that group and its nearest other group by unweighted mean z removed. Ties go to lower group ID.",
+      "section": "sensitivity",
+      "tier": "research"
+    },
+    {
+      "id": "r38",
+      "test": "test_sensitivity_tilt",
+      "desc": "Exponentially tilt normalized w by exp(lambda*(y-x)^2) until KL(new||original)=.08. Return resulting expected squared loss for positive lambda. Use maximum loss if radius permits.",
+      "section": "sensitivity",
+      "tier": "research"
+    },
+    {
+      "id": "r39",
+      "test": "test_sensitivity_adversarial_labels",
+      "desc": "Per group largest increase in weighted mean Brier loss possible by flipping y on a subset costing at most 5 in total (cost c). Empty subset allowed.",
+      "section": "sensitivity",
+      "tier": "research"
+    },
+    {
+      "id": "r40",
+      "test": "test_sensitivity_beta_order",
+      "desc": "Per group posterior probability that arm 1 has higher y rate than arm 0, using independent Beta(1,1) priors and unweighted Bernoulli likelihood. No Monte Carlo.",
+      "section": "sensitivity",
+      "tier": "research"
+    },
+    {
+      "id": "r41",
+      "test": "test_inference_paired_randomization",
+      "desc": "Exact two-sided sign-flip p-value for mean of within-group arm differences of weighted y means. Include ties within 1e-10.",
+      "section": "inference",
+      "tier": "research"
+    },
+    {
+      "id": "r42",
+      "test": "test_inference_jackknife",
+      "desc": "Weighted pooled RMSE of x against y. Return delete-one-group jackknife bias-corrected estimate then jackknife standard error using equal replicate weights.",
+      "section": "inference",
+      "tier": "research"
+    },
+    {
+      "id": "r43",
+      "test": "test_inference_percentile",
+      "desc": "Group bootstrap of pooled w-weighted x minus y mean. Draw a (400,G) table via numpy default_rng(17).integers(0,G,size=(400,G)), retain multiplicity, return linear .025,.5,.975 quantiles.",
+      "section": "inference",
+      "tier": "research"
+    },
+    {
+      "id": "r44",
+      "test": "test_inference_exact_fdr",
+      "desc": "Per group one-sided exact Fisher p-value of enrichment of y=1 in arm 1 (unweighted). Return Benjamini-Hochberg adjusted p-values in group order.",
+      "section": "inference",
+      "tier": "research"
+    },
+    {
+      "id": "r45",
+      "test": "test_inference_simultaneous",
+      "desc": "Per group unweighted observed y count. Convolve independent Bernoulli(x) PMFs within groups, return probability that maximum count across independent groups is at least the largest observed count.",
+      "section": "inference",
+      "tier": "research"
+    },
+    {
+      "id": "r46",
+      "test": "test_sampling_design_purged_folds",
+      "desc": "Return a G x N binary training mask. Hold out each group g, purging any other-group row within 1 time unit AND .11 score of some held-out row; also embargo the two units immediately after that group's final time.",
+      "section": "sampling_design",
+      "tier": "research"
+    },
+    {
+      "id": "r47",
+      "test": "test_sampling_design_blocked_split",
+      "desc": "Assign whole groups to two folds. Return membership of fold one (group 0 always in it) minimizing squared differences of total w in each (a,y) cell, then difference in row counts in absolute value, then lexicographically smallest membership. Neither fold empty.",
+      "section": "sampling_design",
+      "tier": "research"
+    },
+    {
+      "id": "r48",
+      "test": "test_sampling_design_inclusion_plan",
+      "desc": "Per-row first-order inclusion probabilities for fixed expected cost .35*sum(c), proportional to w*sqrt(x*(1-x)/c) with saturation at 1. Reallocate residual budget.",
+      "section": "sampling_design",
+      "tier": "research"
+    },
+    {
+      "id": "r49",
+      "test": "test_sampling_design_optimal_bins",
+      "desc": "Partition sorted distinct x into three nonempty contiguous strata minimizing total weighted within-stratum y SSE, no split ties. Return minimum SSE then largest x in first and second strata, lexicographically lowest cuts on ties within 1e-9.",
+      "section": "sampling_design",
+      "tier": "research"
+    },
+    {
+      "id": "r50",
+      "test": "test_sampling_design_round_quota",
+      "desc": "Select 3G observations across groups by integer allocation. At least one and at most group size per group. Minimize sum_g (total w in g)^2 * (unweighted population variance of z in g) / n_selected_g. Return group counts; resolve equal marginal gains by lower ID.",
+      "section": "sampling_design",
+      "tier": "research"
+    },
+    {
+      "id": "r51",
+      "test": "test_missingness_attrition",
+      "desc": "Assume y observed only in arm one. Calculate pooled sharp lower/upper weighted mean y if within each group the missing positive fraction lies within .2 of the observed weighted rate (clip to unit interval, allow fractional assignments).",
+      "section": "missingness",
+      "tier": "research"
+    },
+    {
+      "id": "r52",
+      "test": "test_missingness_crossfit_impute",
+      "desc": "Keep arm one y. For arm zero impute weighted mean y over the 4 closest arm one rows outside group by |dx|+.25*|dz| (use all if fewer; ties earlier input first), weights w/p. Return completed outcome vector.",
+      "section": "missingness",
+      "tier": "research"
+    },
+    {
+      "id": "r53",
+      "test": "test_missingness_inverse_censoring",
+      "desc": "Within each group observe rows through and including the first a=0 (or all if none). Estimate mean y at each row position by self-normalized weights w divided by product of earlier p in group. Report -1 at positions without observed outcomes.",
+      "section": "missingness",
+      "tier": "research"
+    },
+    {
+      "id": "r54",
+      "test": "test_missingness_pattern_mixture",
+      "desc": "Only arm one y observed. Group smoothed probabilities use Beta(1,1) with frequency weights. Multiply odds for missing by common factor such that completed weighted rate equals midpoint of pooled worst-case bounds. Return log factor.",
+      "section": "missingness",
+      "tier": "research"
+    },
+    {
+      "id": "r55",
+      "test": "test_missingness_bridge",
+      "desc": "Replace z at a=0 by conditional expectation given arm one z within group under a zero-mean Brownian motion starting at (0,0); use actual t, retain observed values. Return Nx2 of means and conditional variances.",
+      "section": "missingness",
+      "tier": "research"
+    },
+    {
+      "id": "r56",
+      "test": "test_error_attribution_shapley",
+      "desc": "Attribute reduction in weighted training SSE of y to x,z,a,p by exact Shapley values over feature subsets, fitting WLS with intercept on every subset.",
+      "section": "error_attribution",
+      "tier": "research"
+    },
+    {
+      "id": "r57",
+      "test": "test_error_attribution_deletion_influence",
+      "desc": "Row-level change in fitted value at that row when removing its entire group, new minus full. Fit y by ridge with columns [1,x,z,x*z], weights w, penalty .25 on all coefficients.",
+      "section": "error_attribution",
+      "tier": "research"
+    },
+    {
+      "id": "r58",
+      "test": "test_error_attribution_exact_permutation",
+      "desc": "Return change in pooled weighted Brier loss when x is uniformly permuted independently within each group. Give exact mean and variance over permutations, no resampling.",
+      "section": "error_attribution",
+      "tier": "research"
+    },
+    {
+      "id": "r59",
+      "test": "test_error_attribution_oaxaca",
+      "desc": "Decompose arm 1 minus arm 0 weighted mean z into composition and coefficient terms with arm 0 as reference. WLS of z on [1,x,y] per arm, minimum norm for rank deficiency. Return both terms.",
+      "section": "error_attribution",
+      "tier": "research"
+    },
+    {
+      "id": "r60",
+      "test": "test_error_attribution_error_debt",
+      "desc": "Per group find a contiguous interval of total cost <=10 maximizing sum w*((y-x)^2-(y-p)^2). Allow empty. Return [gain, start time, end time] per group, empty times zero. Ties within 1e-10 prefer earliest start then earliest end.",
+      "section": "error_attribution",
+      "tier": "research"
+    },
+    {
+      "id": "r61",
+      "test": "test_repeated_measures_cluster_covariance",
+      "desc": "Return covariance of within-group sums of w*(y-x) and w*(y-p), divided by group sizes before taking covariance. Use unbiased sample covariance across groups.",
+      "section": "repeated_measures",
+      "tier": "research"
+    },
+    {
+      "id": "r62",
+      "test": "test_repeated_measures_autocorrelation",
+      "desc": "Within-group z residuals around each group's weighted mean. For lags 1..5 return correlation computed as uncentered cosine over same-group row pairs separated by exactly that many rows, using product weights.",
+      "section": "repeated_measures",
+      "tier": "research"
+    },
+    {
+      "id": "r63",
+      "test": "test_repeated_measures_hac",
+      "desc": "Bartlett HAC covariance for weighted regression of z on [1,a,x]. Use sandwich with row scores w*residual*design, time differences within group, kernel max(0,1-|dt|/6), no small-sample correction.",
+      "section": "repeated_measures",
+      "tier": "research"
+    },
+    {
+      "id": "r64",
+      "test": "test_repeated_measures_equal_cluster",
+      "desc": "Return mean of weighted within-group y means, then exact variance if sampling G groups with replacement uniformly and one observation from each sampled group proportional to w (estimator is sample mean y).",
+      "section": "repeated_measures",
+      "tier": "research"
+    },
+    {
+      "id": "r65",
+      "test": "test_repeated_measures_reliability",
+      "desc": "Unweighted one-way random effects ICC(1,1) of z by group using unequal-size ANOVA correction, retain negative estimates.",
+      "section": "repeated_measures",
+      "tier": "research"
+    },
+    {
+      "id": "r66",
+      "test": "test_simultaneous_inference_sign_band",
+      "desc": "Per group compute unweighted means of y-x, y-p, x-p. Return 95th percentile (inverted CDF) of largest absolute coordinate of the average after independent fair group sign flips. Enumerate exactly.",
+      "section": "simultaneous_inference",
+      "tier": "research"
+    },
+    {
+      "id": "r67",
+      "test": "test_simultaneous_inference_confidence_sequence",
+      "desc": "Per row running 95% Bernoulli confidence set from uniform mixture likelihood ratio <=20. For each unweighted within-group y prefix retain p where Beta(s+1,n-s+1) <=20*p^s*(1-p)^(n-s). Return Nx2 endpoints.",
+      "section": "simultaneous_inference",
+      "tier": "research"
+    },
+    {
+      "id": "r68",
+      "test": "test_simultaneous_inference_holm",
+      "desc": "Two-sided exact binomial tests for y rate=.5 within each group (ignore w). Use doubled smaller inclusive tail, capped at 1. Return Holm adjusted p-values.",
+      "section": "simultaneous_inference",
+      "tier": "research"
+    },
+    {
+      "id": "r69",
+      "test": "test_simultaneous_inference_random_effects",
+      "desc": "Mean z in each group with known variance 1/sum(w) using w. Pool under Gaussian random effects by maximizing profile log likelihood over variances 0,.01,...,3. Return variance, pooled estimate, conditional standard error. Prefer smallest variance on ties.",
+      "section": "simultaneous_inference",
+      "tier": "research"
+    },
+    {
+      "id": "r70",
+      "test": "test_simultaneous_inference_exact_trend",
+      "desc": "Combine strata by summing one-based time ranks of y-positive rows. Exact upper-tail p-value under independent uniform within-group permutations of y, ignoring weights. Include ties.",
+      "section": "simultaneous_inference",
+      "tier": "research"
+    },
+    {
+      "id": "r71",
+      "test": "test_counterfactual_overlap",
+      "desc": "Weighted arm difference in mean y (one minus zero) using overlap weights w*(1-p) on treated, w*p on controls. Append leave-one-group-out jackknife standard error.",
+      "section": "counterfactual",
+      "tier": "research"
+    },
+    {
+      "id": "r72",
+      "test": "test_counterfactual_marginal",
+      "desc": "Within each group fit a weighted ridge of y on [1,a,z,z*a] with unit penalty including intercept. Standardize predicted arm differences over the entire pooled w-weighted z distribution. Return one value per fitted group.",
+      "section": "counterfactual",
+      "tier": "research"
+    },
+    {
+      "id": "r73",
+      "test": "test_counterfactual_residual_effect",
+      "desc": "Held-group-out residualization. Train separate weighted ridge regressions for y and a on [1,z,x,p] using w, penalty 2 on all coefficients. Return pooled weighted no-intercept slope of held-out y residuals on a residuals.",
+      "section": "counterfactual",
+      "tier": "research"
+    },
+    {
+      "id": "r74",
+      "test": "test_counterfactual_dose_response",
+      "desc": "For odds multipliers .25,.5,1,2,4 reweight observed binary actions from p to shifted probabilities using normalized likelihood ratios times w. Return vector of weighted y means.",
+      "section": "counterfactual",
+      "tier": "research"
+    },
+    {
+      "id": "r75",
+      "test": "test_counterfactual_randomization_bounds",
+      "desc": "Within each group pair arm-one and arm-zero observations by their time ranks, truncating longer arm. Ignore tied y. Return sharp one-sided upper-tail sign-test probability bounds for observed count of positive differences if independent pair win odds lie in [.5,2]. Pool pairs.",
+      "section": "counterfactual",
+      "tier": "research"
+    },
+    {
+      "id": "r76",
+      "test": "test_model_selection_nested_ridge",
+      "desc": "Predict z from [1,x,a,p] by nested leave-group-out ridge. Within each outer training set select penalty from .1,1,10,100 minimizing summed inner held-group SSE. Unit observation weights, penalize all coefficients, smallest penalty on ties. Return outer predictions.",
+      "section": "model_selection",
+      "tier": "research"
+    },
+    {
+      "id": "r77",
+      "test": "test_model_selection_stack",
+      "desc": "For each held-out group choose convex combination of x, p and .5 minimizing training weighted Brier loss. Return held-out predictions. Require nonnegative coefficients summing to one.",
+      "section": "model_selection",
+      "tier": "research"
+    },
+    {
+      "id": "r78",
+      "test": "test_model_selection_bayes_average",
+      "desc": "For y regressed on any subset of [x,z,p,a] plus intercept, independent standard Gaussian coefficients and unit Gaussian noise. Return posterior inclusion probabilities under uniform subset prior and unweighted likelihood.",
+      "section": "model_selection",
+      "tier": "research"
+    },
+    {
+      "id": "r79",
+      "test": "test_model_selection_robust_stack",
+      "desc": "Choose lambda in [0,1] to minimize worst group w-weighted Brier loss of lambda*x+(1-lambda)*p. Return optimal loss and lambda (absolute lambda tolerance 1e-6).",
+      "section": "model_selection",
+      "tier": "research"
+    },
+    {
+      "id": "r80",
+      "test": "test_model_selection_mdl",
+      "desc": "Per group minimum negative log probability in nats encoding y as contiguous constant-rate segments. Cost per segment is minus log Beta(s+1,n-s+1) with s ones in n rows, plus log(group size) per internal cut.",
+      "section": "model_selection",
+      "tier": "research"
+    },
+    {
+      "id": "r81",
+      "test": "test_selection_bias_weighted_quantiles",
+      "desc": "Per group report weighted 10th, 50th and 90th percentiles of y-x under inverse action probability weights w/(p if a else 1-p). Use left-continuous inverse CDF. Return G x 3.",
+      "section": "selection_bias",
+      "tier": "research"
+    },
+    {
+      "id": "r82",
+      "test": "test_selection_bias_best_of",
+      "desc": "For each group give expected y of highest-x item among four independent draws proportional to w, with uniform tie breaking among draw positions. Use exact probabilities.",
+      "section": "selection_bias",
+      "tier": "research"
+    },
+    {
+      "id": "r83",
+      "test": "test_selection_bias_winner_optimism",
+      "desc": "Per group mean x-y for a uniformly chosen highest-x member of a uniformly drawn subset of size four without replacement. Compute exactly, ignoring weights.",
+      "section": "selection_bias",
+      "tier": "research"
+    },
+    {
+      "id": "r84",
+      "test": "test_selection_bias_stable_weights",
+      "desc": "Return nonnegative weights closest in squared Euclidean distance to normalized w subject to group sums 1/G and per-row cap 2/N. Apply within each group (assume feasible).",
+      "section": "selection_bias",
+      "tier": "research"
+    },
+    {
+      "id": "r85",
+      "test": "test_selection_bias_incremental_auc",
+      "desc": "Per group compare x and p using weighted AUC (half ties). Give difference x minus p and its pooled estimate weighting groups by total positive-negative pair mass. Return G differences then one pooled value.",
+      "section": "selection_bias",
+      "tier": "research"
+    },
+    {
+      "id": "r86",
+      "test": "test_replication_cluster_bootstrap",
+      "desc": "Pooled weighted Brier loss under ordinary group bootstrap. Compute exact mean and population variance over G draws of whole groups with replacement and uniform group probabilities, using multiplicities.",
+      "section": "replication",
+      "tier": "research"
+    },
+    {
+      "id": "r87",
+      "test": "test_replication_block_variance",
+      "desc": "Per group exact variance of unweighted mean z under circular block bootstrap of length 3. Draw block starts independently uniformly, wrap at boundary, truncate final block to original sample size.",
+      "section": "replication",
+      "tier": "research"
+    },
+    {
+      "id": "r88",
+      "test": "test_replication_split_stability",
+      "desc": "Over every subset of floor(G/2) groups, compute weighted arm-one minus arm-zero mean y on subset and complement separately. Return probability of strict opposite signs and RMS difference. Treat abs effects <1e-12 as zero.",
+      "section": "replication",
+      "tier": "research"
+    },
+    {
+      "id": "r89",
+      "test": "test_replication_shift_test",
+      "desc": "Per group exact upper-tail circular shift p-value for sum x*y. Shift y by all row offsets including zero, count ties within 1e-10. Return group values.",
+      "section": "replication",
+      "tier": "research"
+    },
+    {
+      "id": "r90",
+      "test": "test_replication_overlap_curve",
+      "desc": "For q=1..5 give mean across groups of expected Jaccard similarity between top q by x and by p. Break each ranking's ties independently uniformly. Compute exactly.",
+      "section": "replication",
+      "tier": "research"
+    }
+  ],
+  "public_test_cmd": "python -m pytest -q tests"
+}

@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI capabilities research team works on measuring time to a reasoning breakthrough during extended inference. Estimate event timing with right censoring, competing causes and delayed feedback from multiple cohorts. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "convergence_study",
+  "BASELINE": "convergence_baseline",
+  "TITLE": "Measuring time to a reasoning breakthrough during extended inference",
+  "TOPIC": "measuring time to a reasoning breakthrough during extended inference",
+  "EVENT": "verified solution",
+  "SCORE": "solution probability",
+  "UNIT": "convergence"
+}

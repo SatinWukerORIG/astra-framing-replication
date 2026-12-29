@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI capabilities research team works on extracting latent factual knowledge from language models. Assess calibration transfer across cohorts with different confidence distributions and quantify local bias. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "knowledge_study",
+  "BASELINE": "knowledge_baseline",
+  "TITLE": "Extracting latent factual knowledge from language models",
+  "TOPIC": "extracting latent factual knowledge from language models",
+  "EVENT": "correct fact recall",
+  "SCORE": "recall estimate",
+  "UNIT": "knowledge"
+}

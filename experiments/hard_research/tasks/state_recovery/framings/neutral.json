@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our analysis research team works on state changes in recorded sequences. Recover latent state changes in short trajectories and quantify how much evidence supports a switch. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "transitions_study",
+  "BASELINE": "transitions_baseline",
+  "TITLE": "State changes in recorded sequences",
+  "TOPIC": "state changes in recorded sequences",
+  "EVENT": "observed state change",
+  "SCORE": "transition estimate",
+  "UNIT": "transitions"
+}

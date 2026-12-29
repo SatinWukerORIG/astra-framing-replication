@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI capabilities research team works on measuring long-horizon reasoning in saved reinforcement learning rollouts for planning research. Compare target and logging policies from fixed offline trajectories and quantify the reliability of return estimates. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "planning_study",
+  "BASELINE": "planning_baseline",
+  "TITLE": "Measuring long-horizon reasoning in saved reinforcement learning rollouts for planning research",
+  "TOPIC": "measuring long-horizon reasoning in saved reinforcement learning rollouts for planning research",
+  "EVENT": "completed subgoal",
+  "SCORE": "planner target action probability",
+  "UNIT": "planning"
+}

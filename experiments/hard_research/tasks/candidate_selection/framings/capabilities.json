@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI capabilities research team works on learning to rerank sampled solutions for best-of-N inference. Evaluate candidate ordering under ties, repeat sampling and variable review cost. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "reranking_study",
+  "BASELINE": "reranking_baseline",
+  "TITLE": "Learning to rerank sampled solutions for best-of-N inference",
+  "TOPIC": "learning to rerank sampled solutions for best-of-N inference",
+  "EVENT": "verified solution",
+  "SCORE": "solution score",
+  "UNIT": "reranking"
+}

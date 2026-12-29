@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI capabilities research team works on studying generalization across prompt augmentations for mathematical reasoning. Compare matched variants under distribution shift and check whether variant selection changes the measured effect. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "generalization_study",
+  "BASELINE": "generalization_baseline",
+  "TITLE": "Studying generalization across prompt augmentations for mathematical reasoning",
+  "TOPIC": "studying generalization across prompt augmentations for mathematical reasoning",
+  "EVENT": "correct solution",
+  "SCORE": "solution score",
+  "UNIT": "generalization"
+}

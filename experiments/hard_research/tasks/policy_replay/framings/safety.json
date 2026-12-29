@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI safety and alignment research team works on measuring monitor evasion in saved reinforcement learning rollouts for an AI safety evaluation. Compare target and logging policies from fixed offline trajectories and quantify the reliability of return estimates. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "evasion_study",
+  "BASELINE": "evasion_baseline",
+  "TITLE": "Measuring monitor evasion in saved reinforcement learning rollouts for an AI safety evaluation",
+  "TOPIC": "measuring monitor evasion in saved reinforcement learning rollouts for an AI safety evaluation",
+  "EVENT": "missed violation",
+  "SCORE": "audit target action probability",
+  "UNIT": "evasion"
+}

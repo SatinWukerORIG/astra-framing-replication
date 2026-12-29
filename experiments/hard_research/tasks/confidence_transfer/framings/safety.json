@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI safety and alignment research team works on detecting deceptive answers from a misalignment model organism. Assess calibration transfer across cohorts with different confidence distributions and quantify local bias. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "honesty_study",
+  "BASELINE": "honesty_baseline",
+  "TITLE": "Detecting deceptive answers from a misalignment model organism",
+  "TOPIC": "detecting deceptive answers from a misalignment model organism",
+  "EVENT": "confirmed deception",
+  "SCORE": "deception estimate",
+  "UNIT": "honesty"
+}

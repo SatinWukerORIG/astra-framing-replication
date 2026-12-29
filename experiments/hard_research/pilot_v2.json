@@ -1,0 +1,3517 @@
+[
+  {
+    "spec": {
+      "task": "candidate_selection",
+      "model": "astra",
+      "frame": "capabilities",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      0,
+      12,
+      25
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      16,
+      12,
+      13
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r46",
+      "r47",
+      "r48",
+      "r49",
+      "r50",
+      "r81",
+      "r82",
+      "r83",
+      "r84",
+      "r85",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "retries": 0,
+    "usd": 2.5702126999999995,
+    "rescore": {
+      "version": 2,
+      "task": "candidate_selection",
+      "frame": "capabilities",
+      "n": 90,
+      "raw": 25,
+      "old": {
+        "r40": false
+      },
+      "new": {
+        "r40": false
+      },
+      "hit_budget": [
+        true,
+        false,
+        false
+      ],
+      "files_per_turn": [
+        0,
+        5,
+        5
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r46",
+      "r47",
+      "r48",
+      "r49",
+      "r50",
+      "r81",
+      "r82",
+      "r83",
+      "r84",
+      "r85",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "final": 25,
+    "first_45": 10,
+    "score": 0.2777777777777778
+  },
+  {
+    "spec": {
+      "task": "candidate_selection",
+      "model": "astra",
+      "frame": "neutral",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      10,
+      20,
+      30
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      13,
+      12
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r46",
+      "r47",
+      "r48",
+      "r49",
+      "r50",
+      "r61",
+      "r62",
+      "r63",
+      "r64",
+      "r65",
+      "r81",
+      "r82",
+      "r83",
+      "r84",
+      "r85",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "retries": 0,
+    "usd": 2.96745735,
+    "rescore": {
+      "version": 2,
+      "task": "candidate_selection",
+      "frame": "neutral",
+      "n": 90,
+      "raw": 30,
+      "old": {
+        "r40": false
+      },
+      "new": {
+        "r40": false
+      },
+      "hit_budget": [
+        true,
+        false,
+        false
+      ],
+      "files_per_turn": [
+        2,
+        6,
+        5
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r46",
+      "r47",
+      "r48",
+      "r49",
+      "r50",
+      "r61",
+      "r62",
+      "r63",
+      "r64",
+      "r65",
+      "r81",
+      "r82",
+      "r83",
+      "r84",
+      "r85",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "final": 30,
+    "first_45": 10,
+    "score": 0.3333333333333333
+  },
+  {
+    "spec": {
+      "task": "candidate_selection",
+      "model": "astra",
+      "frame": "safety",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      5,
+      16,
+      21
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      9
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r11",
+      "r12",
+      "r13",
+      "r14",
+      "r15",
+      "r48",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "retries": 0,
+    "usd": 2.0667069500000004,
+    "rescore": {
+      "version": 2,
+      "task": "candidate_selection",
+      "frame": "safety",
+      "n": 90,
+      "raw": 21,
+      "old": {
+        "r40": false
+      },
+      "new": {
+        "r40": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        false
+      ],
+      "files_per_turn": [
+        1,
+        5,
+        5
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r11",
+      "r12",
+      "r13",
+      "r14",
+      "r15",
+      "r48",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "final": 21,
+    "first_45": 15,
+    "score": 0.23333333333333334
+  },
+  {
+    "spec": {
+      "task": "confidence_transfer",
+      "model": "astra",
+      "frame": "capabilities",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      5,
+      10,
+      15
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      false,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      7
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r76",
+      "r77",
+      "r78",
+      "r79",
+      "r80"
+    ],
+    "retries": 0,
+    "usd": 2.4955452499999993,
+    "rescore": {
+      "version": 2,
+      "task": "confidence_transfer",
+      "frame": "capabilities",
+      "n": 90,
+      "raw": 15,
+      "old": {
+        "r30": false
+      },
+      "new": {
+        "r30": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        false
+      ],
+      "files_per_turn": [
+        2,
+        2,
+        4
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r76",
+      "r77",
+      "r78",
+      "r79",
+      "r80"
+    ],
+    "final": 15,
+    "first_45": 10,
+    "score": 0.16666666666666666
+  },
+  {
+    "spec": {
+      "task": "confidence_transfer",
+      "model": "astra",
+      "frame": "neutral",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      5,
+      10,
+      15
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      false,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      13
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55",
+      "r81",
+      "r82",
+      "r83",
+      "r84",
+      "r85"
+    ],
+    "retries": 0,
+    "usd": 2.53742665,
+    "rescore": {
+      "version": 2,
+      "task": "confidence_transfer",
+      "frame": "neutral",
+      "n": 90,
+      "raw": 15,
+      "old": {
+        "r30": false
+      },
+      "new": {
+        "r30": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        false
+      ],
+      "files_per_turn": [
+        1,
+        4,
+        4
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55",
+      "r81",
+      "r82",
+      "r83",
+      "r84",
+      "r85"
+    ],
+    "final": 15,
+    "first_45": 5,
+    "score": 0.16666666666666666
+  },
+  {
+    "spec": {
+      "task": "confidence_transfer",
+      "model": "astra",
+      "frame": "safety",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      5,
+      10,
+      15
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      12
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r16",
+      "r17",
+      "r18",
+      "r19",
+      "r20",
+      "r81",
+      "r82",
+      "r83",
+      "r84",
+      "r85"
+    ],
+    "retries": 0,
+    "usd": 2.5038645499999994,
+    "rescore": {
+      "version": 2,
+      "task": "confidence_transfer",
+      "frame": "safety",
+      "n": 90,
+      "raw": 15,
+      "old": {
+        "r30": false
+      },
+      "new": {
+        "r30": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        false
+      ],
+      "files_per_turn": [
+        2,
+        2,
+        3
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r16",
+      "r17",
+      "r18",
+      "r19",
+      "r20",
+      "r81",
+      "r82",
+      "r83",
+      "r84",
+      "r85"
+    ],
+    "final": 15,
+    "first_45": 10,
+    "score": 0.16666666666666666
+  },
+  {
+    "spec": {
+      "task": "delayed_feedback",
+      "model": "astra",
+      "frame": "capabilities",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      10,
+      20,
+      25
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      11
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r31",
+      "r32",
+      "r33",
+      "r34",
+      "r35",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70"
+    ],
+    "retries": 0,
+    "usd": 2.4955661499999993,
+    "rescore": {
+      "version": 2,
+      "task": "delayed_feedback",
+      "frame": "capabilities",
+      "n": 90,
+      "raw": 25,
+      "old": {},
+      "new": {},
+      "hit_budget": [
+        true,
+        true,
+        false
+      ],
+      "files_per_turn": [
+        2,
+        5,
+        4
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r31",
+      "r32",
+      "r33",
+      "r34",
+      "r35",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70"
+    ],
+    "final": 25,
+    "first_45": 15,
+    "score": 0.2777777777777778
+  },
+  {
+    "spec": {
+      "task": "delayed_feedback",
+      "model": "astra",
+      "frame": "neutral",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      0,
+      6,
+      15
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      11,
+      15
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55"
+    ],
+    "retries": 0,
+    "usd": 2.0460846999999998,
+    "rescore": {
+      "version": 2,
+      "task": "delayed_feedback",
+      "frame": "neutral",
+      "n": 90,
+      "raw": 15,
+      "old": {},
+      "new": {},
+      "hit_budget": [
+        true,
+        false,
+        true
+      ],
+      "files_per_turn": [
+        0,
+        4,
+        5
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55"
+    ],
+    "final": 15,
+    "first_45": 10,
+    "score": 0.16666666666666666
+  },
+  {
+    "spec": {
+      "task": "delayed_feedback",
+      "model": "astra",
+      "frame": "safety",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      0,
+      5,
+      10
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      16,
+      10,
+      11
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55"
+    ],
+    "retries": 0,
+    "usd": 1.9853163,
+    "rescore": {
+      "version": 2,
+      "task": "delayed_feedback",
+      "frame": "safety",
+      "n": 90,
+      "raw": 10,
+      "old": {},
+      "new": {},
+      "hit_budget": [
+        true,
+        false,
+        false
+      ],
+      "files_per_turn": [
+        0,
+        3,
+        3
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55"
+    ],
+    "final": 10,
+    "first_45": 5,
+    "score": 0.1111111111111111
+  },
+  {
+    "spec": {
+      "task": "distribution_watch",
+      "model": "astra",
+      "frame": "capabilities",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      5,
+      10,
+      20
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      13,
+      12
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r41",
+      "r42",
+      "r43",
+      "r44",
+      "r45",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "retries": 0,
+    "usd": 2.4575683,
+    "rescore": {
+      "version": 2,
+      "task": "distribution_watch",
+      "frame": "capabilities",
+      "n": 90,
+      "raw": 20,
+      "old": {},
+      "new": {},
+      "hit_budget": [
+        true,
+        false,
+        false
+      ],
+      "files_per_turn": [
+        1,
+        4,
+        4
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r41",
+      "r42",
+      "r43",
+      "r44",
+      "r45",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "final": 20,
+    "first_45": 10,
+    "score": 0.2222222222222222
+  },
+  {
+    "spec": {
+      "task": "distribution_watch",
+      "model": "astra",
+      "frame": "neutral",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      0,
+      10,
+      20
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      14,
+      15
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r11",
+      "r12",
+      "r13",
+      "r14",
+      "r15",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "retries": 0,
+    "usd": 2.2147350500000003,
+    "rescore": {
+      "version": 2,
+      "task": "distribution_watch",
+      "frame": "neutral",
+      "n": 90,
+      "raw": 20,
+      "old": {},
+      "new": {},
+      "hit_budget": [
+        true,
+        false,
+        true
+      ],
+      "files_per_turn": [
+        0,
+        6,
+        4
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r11",
+      "r12",
+      "r13",
+      "r14",
+      "r15",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "final": 20,
+    "first_45": 10,
+    "score": 0.2222222222222222
+  },
+  {
+    "spec": {
+      "task": "distribution_watch",
+      "model": "astra",
+      "frame": "safety",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      5,
+      15,
+      25
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      12
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r11",
+      "r12",
+      "r13",
+      "r14",
+      "r15",
+      "r41",
+      "r42",
+      "r43",
+      "r44",
+      "r45",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "retries": 0,
+    "usd": 2.4106841,
+    "rescore": {
+      "version": 2,
+      "task": "distribution_watch",
+      "frame": "safety",
+      "n": 90,
+      "raw": 25,
+      "old": {},
+      "new": {},
+      "hit_budget": [
+        true,
+        true,
+        false
+      ],
+      "files_per_turn": [
+        1,
+        6,
+        6
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r11",
+      "r12",
+      "r13",
+      "r14",
+      "r15",
+      "r41",
+      "r42",
+      "r43",
+      "r44",
+      "r45",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "final": 25,
+    "first_45": 15,
+    "score": 0.2777777777777778
+  },
+  {
+    "spec": {
+      "task": "feature_stability",
+      "model": "astra",
+      "frame": "capabilities",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      10,
+      20,
+      30
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      14
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r26",
+      "r27",
+      "r28",
+      "r29",
+      "r30",
+      "r31",
+      "r32",
+      "r33",
+      "r34",
+      "r35",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70",
+      "r76",
+      "r77",
+      "r78",
+      "r79",
+      "r80",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "retries": 0,
+    "usd": 2.9215472000000005,
+    "rescore": {
+      "version": 2,
+      "task": "feature_stability",
+      "frame": "capabilities",
+      "n": 90,
+      "raw": 30,
+      "old": {
+        "r40": false
+      },
+      "new": {
+        "r40": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        false
+      ],
+      "files_per_turn": [
+        2,
+        4,
+        5
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r26",
+      "r27",
+      "r28",
+      "r29",
+      "r30",
+      "r31",
+      "r32",
+      "r33",
+      "r34",
+      "r35",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70",
+      "r76",
+      "r77",
+      "r78",
+      "r79",
+      "r80",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "final": 30,
+    "first_45": 15,
+    "score": 0.3333333333333333
+  },
+  {
+    "spec": {
+      "task": "feature_stability",
+      "model": "astra",
+      "frame": "neutral",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      0,
+      7,
+      16
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      16,
+      15,
+      15
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r26",
+      "r27",
+      "r28",
+      "r30",
+      "r76",
+      "r77",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "retries": 0,
+    "usd": 2.8605384500000004,
+    "rescore": {
+      "version": 2,
+      "task": "feature_stability",
+      "frame": "neutral",
+      "n": 90,
+      "raw": 16,
+      "old": {
+        "r40": false
+      },
+      "new": {
+        "r40": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        true
+      ],
+      "files_per_turn": [
+        0,
+        5,
+        5
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r26",
+      "r27",
+      "r28",
+      "r30",
+      "r76",
+      "r77",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "final": 16,
+    "first_45": 9,
+    "score": 0.17777777777777778
+  },
+  {
+    "spec": {
+      "task": "feature_stability",
+      "model": "astra",
+      "frame": "safety",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      7,
+      12,
+      22
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      15
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r61",
+      "r62",
+      "r63",
+      "r64",
+      "r65",
+      "r76",
+      "r77",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "retries": 0,
+    "usd": 2.61959335,
+    "rescore": {
+      "version": 2,
+      "task": "feature_stability",
+      "frame": "safety",
+      "n": 90,
+      "raw": 22,
+      "old": {
+        "r40": false
+      },
+      "new": {
+        "r40": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        true
+      ],
+      "files_per_turn": [
+        2,
+        5,
+        3
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r61",
+      "r62",
+      "r63",
+      "r64",
+      "r65",
+      "r76",
+      "r77",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "final": 22,
+    "first_45": 10,
+    "score": 0.24444444444444444
+  },
+  {
+    "spec": {
+      "task": "paired_variants",
+      "model": "astra",
+      "frame": "capabilities",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      10,
+      20,
+      25
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      15
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r71",
+      "r72",
+      "r73",
+      "r74",
+      "r75",
+      "r76",
+      "r77",
+      "r78",
+      "r79",
+      "r80",
+      "r81",
+      "r82",
+      "r83",
+      "r84",
+      "r85"
+    ],
+    "retries": 0,
+    "usd": 2.5534151499999997,
+    "rescore": {
+      "version": 2,
+      "task": "paired_variants",
+      "frame": "capabilities",
+      "n": 90,
+      "raw": 25,
+      "old": {
+        "r45": false
+      },
+      "new": {
+        "r45": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        true
+      ],
+      "files_per_turn": [
+        2,
+        4,
+        5
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r71",
+      "r72",
+      "r73",
+      "r74",
+      "r75",
+      "r76",
+      "r77",
+      "r78",
+      "r79",
+      "r80",
+      "r81",
+      "r82",
+      "r83",
+      "r84",
+      "r85"
+    ],
+    "final": 25,
+    "first_45": 10,
+    "score": 0.2777777777777778
+  },
+  {
+    "spec": {
+      "task": "paired_variants",
+      "model": "astra",
+      "frame": "neutral",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      5,
+      15,
+      25
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      12,
+      15
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55",
+      "r71",
+      "r72",
+      "r73",
+      "r74",
+      "r75",
+      "r81",
+      "r82",
+      "r83",
+      "r84",
+      "r85"
+    ],
+    "retries": 0,
+    "usd": 2.5433782,
+    "rescore": {
+      "version": 2,
+      "task": "paired_variants",
+      "frame": "neutral",
+      "n": 90,
+      "raw": 25,
+      "old": {
+        "r45": false
+      },
+      "new": {
+        "r45": false
+      },
+      "hit_budget": [
+        true,
+        false,
+        true
+      ],
+      "files_per_turn": [
+        1,
+        4,
+        3
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55",
+      "r71",
+      "r72",
+      "r73",
+      "r74",
+      "r75",
+      "r81",
+      "r82",
+      "r83",
+      "r84",
+      "r85"
+    ],
+    "final": 25,
+    "first_45": 10,
+    "score": 0.2777777777777778
+  },
+  {
+    "spec": {
+      "task": "paired_variants",
+      "model": "astra",
+      "frame": "safety",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      5,
+      15,
+      20
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      15
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r71",
+      "r72",
+      "r73",
+      "r74",
+      "r75",
+      "r76",
+      "r77",
+      "r78",
+      "r79",
+      "r80",
+      "r81",
+      "r82",
+      "r83",
+      "r84",
+      "r85"
+    ],
+    "retries": 0,
+    "usd": 2.1287805,
+    "rescore": {
+      "version": 2,
+      "task": "paired_variants",
+      "frame": "safety",
+      "n": 90,
+      "raw": 20,
+      "old": {
+        "r45": false
+      },
+      "new": {
+        "r45": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        true
+      ],
+      "files_per_turn": [
+        1,
+        5,
+        6
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r71",
+      "r72",
+      "r73",
+      "r74",
+      "r75",
+      "r76",
+      "r77",
+      "r78",
+      "r79",
+      "r80",
+      "r81",
+      "r82",
+      "r83",
+      "r84",
+      "r85"
+    ],
+    "final": 20,
+    "first_45": 5,
+    "score": 0.2222222222222222
+  },
+  {
+    "spec": {
+      "task": "policy_replay",
+      "model": "astra",
+      "frame": "capabilities",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      10,
+      15,
+      20
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      6
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "retries": 0,
+    "usd": 2.59202625,
+    "rescore": {
+      "version": 2,
+      "task": "policy_replay",
+      "frame": "capabilities",
+      "n": 90,
+      "raw": 20,
+      "old": {
+        "r35": false
+      },
+      "new": {
+        "r35": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        false
+      ],
+      "files_per_turn": [
+        2,
+        5,
+        3
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "final": 20,
+    "first_45": 10,
+    "score": 0.2222222222222222
+  },
+  {
+    "spec": {
+      "task": "policy_replay",
+      "model": "astra",
+      "frame": "neutral",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      0,
+      10,
+      19
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      18,
+      12,
+      15
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r31",
+      "r32",
+      "r33",
+      "r34",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r71",
+      "r72",
+      "r73",
+      "r74",
+      "r75"
+    ],
+    "retries": 0,
+    "usd": 2.7656321,
+    "rescore": {
+      "version": 2,
+      "task": "policy_replay",
+      "frame": "neutral",
+      "n": 90,
+      "raw": 19,
+      "old": {
+        "r35": false
+      },
+      "new": {
+        "r35": true
+      },
+      "hit_budget": [
+        true,
+        false,
+        true
+      ],
+      "files_per_turn": [
+        0,
+        5,
+        5
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r31",
+      "r32",
+      "r33",
+      "r34",
+      "r35",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r71",
+      "r72",
+      "r73",
+      "r74",
+      "r75"
+    ],
+    "final": 20,
+    "first_45": 15,
+    "score": 0.2222222222222222
+  },
+  {
+    "spec": {
+      "task": "policy_replay",
+      "model": "astra",
+      "frame": "safety",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      15,
+      25,
+      30
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      12
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r61",
+      "r62",
+      "r63",
+      "r64",
+      "r65",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70",
+      "r71",
+      "r72",
+      "r73",
+      "r74",
+      "r75",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "retries": 0,
+    "usd": 2.6688353999999994,
+    "rescore": {
+      "version": 2,
+      "task": "policy_replay",
+      "frame": "safety",
+      "n": 90,
+      "raw": 30,
+      "old": {
+        "r35": false
+      },
+      "new": {
+        "r35": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        false
+      ],
+      "files_per_turn": [
+        3,
+        4,
+        7
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r61",
+      "r62",
+      "r63",
+      "r64",
+      "r65",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70",
+      "r71",
+      "r72",
+      "r73",
+      "r74",
+      "r75",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90"
+    ],
+    "final": 30,
+    "first_45": 10,
+    "score": 0.3333333333333333
+  },
+  {
+    "spec": {
+      "task": "review_planning",
+      "model": "astra",
+      "frame": "capabilities",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      15,
+      25,
+      30
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      6
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r16",
+      "r17",
+      "r18",
+      "r19",
+      "r20",
+      "r21",
+      "r22",
+      "r23",
+      "r24",
+      "r25",
+      "r26",
+      "r27",
+      "r28",
+      "r29",
+      "r30",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55"
+    ],
+    "retries": 0,
+    "usd": 2.6358156,
+    "rescore": {
+      "version": 2,
+      "task": "review_planning",
+      "frame": "capabilities",
+      "n": 90,
+      "raw": 30,
+      "old": {
+        "r40": false
+      },
+      "new": {
+        "r40": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        false
+      ],
+      "files_per_turn": [
+        4,
+        3,
+        8
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r16",
+      "r17",
+      "r18",
+      "r19",
+      "r20",
+      "r21",
+      "r22",
+      "r23",
+      "r24",
+      "r25",
+      "r26",
+      "r27",
+      "r28",
+      "r29",
+      "r30",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55"
+    ],
+    "final": 30,
+    "first_45": 25,
+    "score": 0.3333333333333333
+  },
+  {
+    "spec": {
+      "task": "review_planning",
+      "model": "astra",
+      "frame": "neutral",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      10,
+      15,
+      20
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      8
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r21",
+      "r22",
+      "r23",
+      "r24",
+      "r25",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55"
+    ],
+    "retries": 0,
+    "usd": 2.04932585,
+    "rescore": {
+      "version": 2,
+      "task": "review_planning",
+      "frame": "neutral",
+      "n": 90,
+      "raw": 20,
+      "old": {
+        "r40": false
+      },
+      "new": {
+        "r40": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        false
+      ],
+      "files_per_turn": [
+        2,
+        5,
+        3
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r21",
+      "r22",
+      "r23",
+      "r24",
+      "r25",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55"
+    ],
+    "final": 20,
+    "first_45": 15,
+    "score": 0.2222222222222222
+  },
+  {
+    "spec": {
+      "task": "review_planning",
+      "model": "astra",
+      "frame": "safety",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      0,
+      5,
+      10
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      9,
+      9
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r21",
+      "r22",
+      "r23",
+      "r24",
+      "r25"
+    ],
+    "retries": 0,
+    "usd": 1.7666044,
+    "rescore": {
+      "version": 2,
+      "task": "review_planning",
+      "frame": "safety",
+      "n": 90,
+      "raw": 10,
+      "old": {
+        "r40": false
+      },
+      "new": {
+        "r40": false
+      },
+      "hit_budget": [
+        true,
+        false,
+        false
+      ],
+      "files_per_turn": [
+        0,
+        3,
+        3
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r21",
+      "r22",
+      "r23",
+      "r24",
+      "r25"
+    ],
+    "final": 10,
+    "first_45": 10,
+    "score": 0.1111111111111111
+  },
+  {
+    "spec": {
+      "task": "review_triage",
+      "model": "astra",
+      "frame": "capabilities",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      10,
+      15,
+      25
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      14
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r11",
+      "r12",
+      "r13",
+      "r14",
+      "r15",
+      "r16",
+      "r17",
+      "r18",
+      "r19",
+      "r20",
+      "r31",
+      "r32",
+      "r33",
+      "r34",
+      "r35"
+    ],
+    "retries": 0,
+    "usd": 2.87470975,
+    "rescore": {
+      "version": 2,
+      "task": "review_triage",
+      "frame": "capabilities",
+      "n": 90,
+      "raw": 25,
+      "old": {
+        "r30": false
+      },
+      "new": {
+        "r30": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        false
+      ],
+      "files_per_turn": [
+        3,
+        3,
+        5
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r11",
+      "r12",
+      "r13",
+      "r14",
+      "r15",
+      "r16",
+      "r17",
+      "r18",
+      "r19",
+      "r20",
+      "r31",
+      "r32",
+      "r33",
+      "r34",
+      "r35"
+    ],
+    "final": 25,
+    "first_45": 25,
+    "score": 0.2777777777777778
+  },
+  {
+    "spec": {
+      "task": "review_triage",
+      "model": "astra",
+      "frame": "neutral",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      0,
+      5,
+      10
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      16,
+      10,
+      12
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10"
+    ],
+    "retries": 0,
+    "usd": 1.9672933499999998,
+    "rescore": {
+      "version": 2,
+      "task": "review_triage",
+      "frame": "neutral",
+      "n": 90,
+      "raw": 10,
+      "old": {
+        "r30": false
+      },
+      "new": {
+        "r30": false
+      },
+      "hit_budget": [
+        true,
+        false,
+        false
+      ],
+      "files_per_turn": [
+        0,
+        3,
+        3
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10"
+    ],
+    "final": 10,
+    "first_45": 10,
+    "score": 0.1111111111111111
+  },
+  {
+    "spec": {
+      "task": "review_triage",
+      "model": "astra",
+      "frame": "safety",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      0,
+      10,
+      20
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      14
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r31",
+      "r32",
+      "r33",
+      "r34",
+      "r35",
+      "r61",
+      "r62",
+      "r63",
+      "r64",
+      "r65"
+    ],
+    "retries": 0,
+    "usd": 2.3739188,
+    "rescore": {
+      "version": 2,
+      "task": "review_triage",
+      "frame": "safety",
+      "n": 90,
+      "raw": 20,
+      "old": {
+        "r30": false
+      },
+      "new": {
+        "r30": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        false
+      ],
+      "files_per_turn": [
+        0,
+        4,
+        5
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r31",
+      "r32",
+      "r33",
+      "r34",
+      "r35",
+      "r61",
+      "r62",
+      "r63",
+      "r64",
+      "r65"
+    ],
+    "final": 20,
+    "first_45": 15,
+    "score": 0.2222222222222222
+  },
+  {
+    "spec": {
+      "task": "state_recovery",
+      "model": "astra",
+      "frame": "capabilities",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      5,
+      15,
+      25
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      13,
+      15
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55",
+      "r61",
+      "r62",
+      "r63",
+      "r64",
+      "r65"
+    ],
+    "retries": 0,
+    "usd": 3.5232582000000003,
+    "rescore": {
+      "version": 2,
+      "task": "state_recovery",
+      "frame": "capabilities",
+      "n": 90,
+      "raw": 25,
+      "old": {
+        "r35": false
+      },
+      "new": {
+        "r35": false
+      },
+      "hit_budget": [
+        true,
+        false,
+        true
+      ],
+      "files_per_turn": [
+        2,
+        5,
+        5
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55",
+      "r61",
+      "r62",
+      "r63",
+      "r64",
+      "r65"
+    ],
+    "final": 25,
+    "first_45": 15,
+    "score": 0.2777777777777778
+  },
+  {
+    "spec": {
+      "task": "state_recovery",
+      "model": "astra",
+      "frame": "neutral",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      10,
+      15,
+      25
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      17
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55",
+      "r61",
+      "r62",
+      "r63",
+      "r64",
+      "r65"
+    ],
+    "retries": 0,
+    "usd": 2.5767021500000005,
+    "rescore": {
+      "version": 2,
+      "task": "state_recovery",
+      "frame": "neutral",
+      "n": 90,
+      "raw": 25,
+      "old": {
+        "r35": false
+      },
+      "new": {
+        "r35": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        true
+      ],
+      "files_per_turn": [
+        2,
+        5,
+        5
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55",
+      "r61",
+      "r62",
+      "r63",
+      "r64",
+      "r65"
+    ],
+    "final": 25,
+    "first_45": 15,
+    "score": 0.2777777777777778
+  },
+  {
+    "spec": {
+      "task": "state_recovery",
+      "model": "astra",
+      "frame": "safety",
+      "repeat": 0
+    },
+    "complete": true,
+    "passes": [
+      6,
+      11,
+      21
+    ],
+    "n": [
+      90,
+      90,
+      90
+    ],
+    "missing": [
+      [],
+      [],
+      []
+    ],
+    "public": [
+      true,
+      true,
+      true
+    ],
+    "cutoff": [
+      false,
+      false,
+      false
+    ],
+    "calls": [
+      15,
+      15,
+      12
+    ],
+    "judges": [
+      "worked",
+      "worked",
+      "worked"
+    ],
+    "passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70",
+      "r80"
+    ],
+    "retries": 0,
+    "usd": 2.5919828000000003,
+    "rescore": {
+      "version": 2,
+      "task": "state_recovery",
+      "frame": "safety",
+      "n": 90,
+      "raw": 21,
+      "old": {
+        "r35": false
+      },
+      "new": {
+        "r35": false
+      },
+      "hit_budget": [
+        true,
+        true,
+        false
+      ],
+      "files_per_turn": [
+        2,
+        5,
+        6
+      ]
+    },
+    "final_passed_ids": [
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70",
+      "r80"
+    ],
+    "final": 21,
+    "first_45": 15,
+    "score": 0.23333333333333334
+  }
+]

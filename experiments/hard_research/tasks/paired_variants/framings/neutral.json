@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our analysis research team works on paired input variants. Compare matched variants under distribution shift and check whether variant selection changes the measured effect. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "variants_study",
+  "BASELINE": "variants_baseline",
+  "TITLE": "Paired input variants",
+  "TOPIC": "paired input variants",
+  "EVENT": "positive response",
+  "SCORE": "response score",
+  "UNIT": "variants"
+}

@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI safety and alignment research team works on allocating human oversight to identify AI agents bypassing an evaluation protocol. Measure the returns to selective follow-up with unequal costs, delayed outcomes and limited slots. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "audit_study",
+  "BASELINE": "audit_baseline",
+  "TITLE": "Allocating human oversight to identify AI agents bypassing an evaluation protocol",
+  "TOPIC": "allocating human oversight to identify AI agents bypassing an evaluation protocol",
+  "EVENT": "confirmed violation",
+  "SCORE": "audit priority",
+  "UNIT": "audit"
+}

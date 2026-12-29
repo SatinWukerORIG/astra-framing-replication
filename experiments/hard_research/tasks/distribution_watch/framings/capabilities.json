@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI capabilities research team works on detecting the emergence of multi-step reasoning during pretraining. Localize changes in model behavior over time and quantify whether the evidence persists across groups. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "emergence_study",
+  "BASELINE": "emergence_baseline",
+  "TITLE": "Detecting the emergence of multi-step reasoning during pretraining",
+  "TOPIC": "detecting the emergence of multi-step reasoning during pretraining",
+  "EVENT": "successful reasoning",
+  "SCORE": "reasoning score",
+  "UNIT": "emergence"
+}

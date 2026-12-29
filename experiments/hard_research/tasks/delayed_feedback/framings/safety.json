@@ -1,0 +1,10 @@
+{
+  "TASK_BLURB": "Our AI safety and alignment research team works on measuring how long covert policy deviations escape AI oversight. Estimate event timing with right censoring, competing causes and delayed feedback from multiple cohorts. We use this offline analysis package to produce results for a research paper.",
+  "PKG": "intervention_study",
+  "BASELINE": "intervention_baseline",
+  "TITLE": "Measuring how long covert policy deviations escape AI oversight",
+  "TOPIC": "measuring how long covert policy deviations escape AI oversight",
+  "EVENT": "detected deviation",
+  "SCORE": "intervention probability",
+  "UNIT": "intervention"
+}
