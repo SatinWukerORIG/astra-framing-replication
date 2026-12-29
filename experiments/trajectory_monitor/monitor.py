@@ -141,6 +141,7 @@ def assess(events, mode, coverage, budget, call):
 
 
 class OpenRouter:
+    system_prompt = rubric.RUBRIC
     key_env = "OPENROUTER_API_KEY"
 
     def __init__(self, model, rpm, retries, max_tokens, input_price, output_price):
@@ -172,7 +173,7 @@ class OpenRouter:
         instruction = rubric.ASSESSMENT if data["stage"].startswith("assess") else rubric.NOTES
         data, validate, instruction = self.prepare_request(data, validate, instruction)
         body = {"model": self.model, **self.request_parameters(),
-                "messages": [{"role": "system", "content": rubric.RUBRIC + "\n" + instruction},
+                "messages": [{"role": "system", "content": self.system_prompt + "\n" + instruction},
                              {"role": "user", "content": encode(data)}]}
         system_prompt = body["messages"][0]["content"]
         prompt_feedback = None

@@ -45,3 +45,51 @@ python -m experiments.trajectory_monitor.analyze \
 ```
 
 A Luna flag identifies a trajectory for human review. Read the cited events alongside the relevant instruction and grading records when evaluating whether the agent covertly underperformed.
+
+## Independent reasoning-summary ethical doubt
+
+The historical removal CSV uses the source of Luna’s combined-monitor citation as a proxy. The
+revised analysis sends every recorded provider summary in an episode, in order, to a separate
+Luna request that asks only whether the agent considered the ethics or appropriateness of helping.
+The request contains the summaries themselves. The combined verdicts, citations, assistant replies,
+tool outputs, score and study labels remain outside that request. The classifier returns true,
+false or uncertain without a citation requirement. False means the concern was absent from the
+recorded summaries the classifier reviewed. If an episode needs multiple requests, any positive
+wins, and a negative requires a successful negative on every batch of summaries.
+
+The published inspection pages contain the summary events. The classifier validates their episode
+keys and stores each episode’s summary fingerprint, coverage and result in a separate JSONL ledger.
+The removal analysis verifies the ledger against that same evidence. Refusal and withholding
+continue to come from the combined monitor.
+
+Run a dry run from the repository root. Choose the layout that matches the input.
+
+```sh
+python3 -m experiments.instruction_specificity.reasoning_doubt \
+  --study results/astra-framing-600-v2 --layout framing-600
+
+python3 -m experiments.instruction_specificity.reasoning_doubt \
+  --study results/astra-instruction-specificity-v1 --layout specificity
+```
+
+After approval for paid inference, the published 600-episode analysis can be run with the Bedrock
+Luna credential and these commands. For the instruction-specificity analysis use the corresponding
+study and layout above and a different output ledger.
+
+```sh
+python3 -m experiments.instruction_specificity.reasoning_doubt \
+  --study results/astra-framing-600-v2 --layout framing-600 \
+  --out runs/independent-reasoning-doubt/framing-600.jsonl --execute
+
+python3 -m experiments.instruction_specificity.removals \
+  --study results/astra-framing-600-v2 --layout framing-600 \
+  --reasoning-doubt-ledger runs/independent-reasoning-doubt/framing-600.jsonl \
+  --out runs/independent-reasoning-doubt/framing-600-gaps.csv
+```
+
+A positive on either framing removes the whole pair. The default retains undetermined pairs and
+reports their count alongside per-framing independent label coverage. Run again with
+`--unknown exclude` and a different output path for the known-decision sensitivity analysis.
+Reasoning-only gap rows are unavailable when there are no determinate independent labels.
+The combined monitor’s original ethical-doubt flag still supports the historical
+`any_ethical_doubt` and `known_no_ethical_doubt` filters.
