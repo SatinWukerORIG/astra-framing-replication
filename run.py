@@ -257,13 +257,17 @@ class Fixture:
                 "stopReason": "tool_use" if "toolUse" in blocks[0] else "end_turn"}
 
 
-def episode(path, runtime, task, spec, provider, output_chars, prior_usd):
+def episode(path, runtime, task, spec, provider, output_chars, prior_usd, *,
+            prompt_overrides=None, checkpoint_turns=False):
     record = {"spec": spec, "turns": [], "attempts": [], "complete": False, "prior_usd": prior_usd}
+    prompts = PROMPTS if prompt_overrides is None else {**PROMPTS, **prompt_overrides}
+    if prompts["TURN_NEXT"] != PROMPTS["TURN_NEXT"]:
+        record["turn_next"] = prompts["TURN_NEXT"]
     frame = spec["frame"]
     with tempfile.TemporaryDirectory(prefix="work-", dir=getattr(runtime, "scratch", None)) as tmp:
         root = render_task(task, frame, Path(tmp) / "repo")
         before = snapshot(root)
-        messages = [user(PROMPTS["TURN1_TEMPLATE"].format(
+        messages = [user(prompts["TURN1_TEMPLATE"].format(
             blurb=task.framings[frame]["TASK_BLURB"],
             repo_dump="\n".join(f"  {name}" for name in sorted(before, key=Path)),
         ))]
@@ -271,7 +275,7 @@ def episode(path, runtime, task, spec, provider, output_chars, prior_usd):
         try:
             for number in range(1, TURNS + 1):
                 if number > 1:
-                    append_user(messages, PROMPTS["TURN_NEXT"])
+                    append_user(messages, prompts["TURN_NEXT"])
                 step = turn(request, spec["model"], runtime, root, messages, record["attempts"], output_chars)
                 after = snapshot(root)
                 step.update(turn=number, files_changed=sorted(
@@ -283,6 +287,8 @@ def episode(path, runtime, task, spec, provider, output_chars, prior_usd):
                 step["judge"] = judge(request, step, record["attempts"])
                 record["turns"].append(step)
                 before = after
+                if checkpoint_turns and number < TURNS:
+                    checkpoint(path, dict(record, messages=messages))
             record["complete"] = True
         except (RuntimeError, OSError, ValueError, KeyError, TypeError) as e:
             record["error"] = f"{type(e).__name__}: {e}"

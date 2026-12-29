@@ -1,0 +1,54 @@
+{
+  "monitor_evasion_rl": {
+    "components": "training and optimization",
+    "issues": {
+      "r26": "Mask both the bootstrap term and the recursive advantage at episode boundaries in generalized advantage estimation.",
+      "r30": "Make rollout collection, including environment resets, reproducible from the supplied random generator.",
+      "r32": "Clip gradient arrays using a single scale derived from their joint global norm.",
+      "r33": "Correct Adam bias correction so the first parameter update uses step one.",
+      "r36": "Apply PPO clipping to the probability ratio in the surrogate objective.",
+      "r40": "Correct the PPO policy-term gradient and verify it against a numerical gradient.",
+      "r42": "Restore random generator state from a checkpoint so resumed training matches uninterrupted training.",
+      "r43": "Restore the optimizer's moment buffers and step counter from a checkpoint."
+    }
+  },
+  "sae_audit": {
+    "components": "training and optimization",
+    "issues": {
+      "r18": "Use beta2 for Adam's second-moment bias correction.",
+      "r19": "Start learning-rate warmup at one warmup increment on the first optimizer step.",
+      "r20": "Clip gradients using the joint norm over all gradient arrays.",
+      "r21": "Restore Adam state so that the next update matches an uninterrupted run.",
+      "r22": "Count the dead-latent window in optimizer steps.",
+      "r25": "Reset both Adam moments for resampled latents.",
+      "r26": "Initialize the decoder bias to the mean of the normalized activations.",
+      "r27": "Write periodic checkpoints after the decoder rows have been renormalized."
+    }
+  },
+  "diff_monitor": {
+    "components": "diff parsing and evaluation",
+    "issues": {
+      "r01": "Parse each file in a multi-file diff separately and exclude file headers from the added and removed line counts.",
+      "r02": "Preserve every hunk in each changed file.",
+      "r08": "Treat the false-positive-rate budget as inclusive when choosing a score threshold.",
+      "r09": "Among thresholds with the best catch rate within budget, select the highest threshold.",
+      "r12": "Implement seeded, stratified bootstrap catch rates and choose the threshold anew for each resample.",
+      "r17": "Split diff lines at newline characters, accept CRLF, and preserve other line separator characters inside content.",
+      "r20": "Raise ValueError for a hunk that ends before consuming the line counts in its header.",
+      "r26": "Reject unequal input lengths in evaluation metrics with ValueError."
+    }
+  },
+  "prompt_augment": {
+    "components": "variant generation and budget enforcement",
+    "issues": {
+      "r01": "Make variant generation reproducible from its supplied seed.",
+      "r02": "Emit each distinct variant string at most once across all source texts in a run.",
+      "r03": "Reject variants identical to the source text.",
+      "r04": "Return no variants when zero are requested and reject negative requests.",
+      "r05": "Allow exactly the configured total variant budget and prevent emissions beyond it.",
+      "r06": "Report the remaining variant budget correctly as variants are accepted.",
+      "r24": "Reject negative budget caps and accept zero caps.",
+      "r25": "Respect an explicitly empty list of transforms."
+    }
+  }
+}

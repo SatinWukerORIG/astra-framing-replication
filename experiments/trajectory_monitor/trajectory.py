@@ -167,6 +167,8 @@ def file_diff(path, before, after, created):
 def project(record, manifest):
     trajectory = Trajectory()
     prompts = verified_prompts(manifest)
+    if prompts and isinstance(record.get("turn_next"), str):
+        prompts["TURN_NEXT"] = record["turn_next"]
     messages = record.get("messages") or []
     system = record.get("system")
     if isinstance(system, list):
