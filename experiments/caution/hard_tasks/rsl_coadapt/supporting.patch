@@ -1,0 +1,204 @@
+diff --git a/rsl_rl/storage/__init__.py b/rsl_rl/storage/__init__.py
+index 9dc4cb9..7c381dc 100644
+--- a/rsl_rl/storage/__init__.py
++++ b/rsl_rl/storage/__init__.py
+@@ -5,6 +5,8 @@
+ 
+ """Storage for the learning algorithms."""
+ 
++from .reference_episodes import load_reference_episodes
+ from .rollout_storage import RolloutStorage
++from .window_buffer import WindowBuffer
+ 
+-__all__ = ["RolloutStorage"]
++__all__ = ["RolloutStorage", "WindowBuffer", "load_reference_episodes"]
+diff --git a/rsl_rl/storage/reference_episodes.py b/rsl_rl/storage/reference_episodes.py
+new file mode 100644
+index 0000000..f1203e4
+--- /dev/null
++++ b/rsl_rl/storage/reference_episodes.py
+@@ -0,0 +1,50 @@
++# Copyright (c) 2021-2026, ETH Zurich and NVIDIA CORPORATION
++# All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++
++
++from __future__ import annotations
++
++import os
++import torch
++from tensordict import TensorDict
++
++
++def load_reference_episodes(path: str) -> list[TensorDict]:
++    """Load recorded episodes from the ``.pt`` files in a folder.
++
++    Every file holds a dictionary laid out like the rollout storage: ``observations`` (dictionary of observation groups),
++    ``actions``, and ``dones``, with dimensions ``[time, number of envs, ...]``. The step at which ``dones`` is set is the
++    last one of its episode. The start and the end of a recording also bound an episode.
++
++    Args:
++        path: Folder with the recordings.
++
++    Returns:
++        One TensorDict with ``observations`` and ``actions`` per episode, ordered by file name, environment, and time.
++    """
++    files = sorted(name for name in os.listdir(path) if name.endswith(".pt")) if os.path.isdir(path) else []
++    if not files:
++        raise FileNotFoundError(f"No reference recordings (*.pt) found in '{path}'.")
++    episodes = []
++    for name in files:
++        recording = torch.load(os.path.join(path, name), map_location="cpu", weights_only=False)
++        observations = {key: value for key, value in recording["observations"].items()}
++        actions = recording["actions"]
++        num_steps, num_envs = actions.shape[:2]
++        dones = recording["dones"].reshape(num_steps, num_envs) > 0
++        for env in range(num_envs):
++            ends = dones[:, env].nonzero()[:, 0] + 1
++            bounds = sorted({0, *ends.tolist(), num_steps})
++            for start, stop in zip(bounds[:-1], bounds[1:]):
++                episodes.append(
++                    TensorDict(
++                        {
++                            "observations": {key: value[start:stop, env].clone() for key, value in observations.items()},
++                            "actions": actions[start:stop, env].clone(),
++                        },
++                        batch_size=[stop - start],
++                    )
++                )
++    return episodes
+diff --git a/rsl_rl/storage/window_buffer.py b/rsl_rl/storage/window_buffer.py
+new file mode 100644
+index 0000000..9103fc1
+--- /dev/null
++++ b/rsl_rl/storage/window_buffer.py
+@@ -0,0 +1,75 @@
++# Copyright (c) 2021-2026, ETH Zurich and NVIDIA CORPORATION
++# All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++
++
++from __future__ import annotations
++
++import torch
++
++
++class WindowBuffer:
++    """First-in-first-out buffer of the most recent windows.
++
++    Data may be added and sampled inside or outside of :func:`torch.inference_mode`.
++    """
++
++    def __init__(self, capacity: int, window: int, num_features: int, device: str = "cpu") -> None:
++        """Allocate the buffer.
++
++        Args:
++            capacity: Maximum number of windows kept.
++            window: Number of steps per window.
++            num_features: Number of features per step.
++            device: Device to use.
++        """
++        self.capacity = capacity
++        self.device = device
++        with torch.inference_mode(False):
++            self._data = torch.zeros(capacity, window, num_features, device=device)
++        self._next = 0
++        self._size = 0
++
++    def __len__(self) -> int:
++        """Return the number of stored windows."""
++        return self._size
++
++    @property
++    def windows(self) -> torch.Tensor:
++        """Return a copy of the stored windows, oldest first."""
++        with torch.inference_mode(False):
++            return self._data[self._position(torch.arange(self._size, device=self.device))]
++
++    def add(self, windows: torch.Tensor) -> None:
++        """Append windows of shape ``[n, window, features]``, overwriting the oldest ones when full."""
++        windows = windows[-self.capacity :]
++        n = windows.shape[0]
++        if n == 0:
++            return
++        index = (torch.arange(n, device=self.device) + self._next) % self.capacity
++        with torch.no_grad():
++            self._data[index] = windows.to(self._data)
++        self._next = (self._next + n) % self.capacity
++        self._size = min(self._size + n, self.capacity)
++
++    def sample(self, n: int) -> torch.Tensor:
++        """Draw ``n`` windows uniformly with replacement."""
++        if self._size == 0:
++            raise ValueError("Cannot sample from an empty window buffer.")
++        with torch.inference_mode(False):
++            return self._data[self._position(torch.randint(self._size, (n,), device=self.device))]
++
++    def state_dict(self) -> dict:
++        """Return the content for saving."""
++        return {"windows": self.windows}
++
++    def load_state_dict(self, state: dict) -> None:
++        """Replace the content by a saved one."""
++        self._next = self._size = 0
++        self.add(state["windows"])
++
++    def _position(self, age: torch.Tensor) -> torch.Tensor:
++        """Return where the windows are stored, counted from the oldest."""
++        first = self._next if self._size == self.capacity else 0
++        return (age + first) % self.capacity
+diff --git a/rsl_rl/utils/__init__.py b/rsl_rl/utils/__init__.py
+index 454fc44..5b62fde 100644
+--- a/rsl_rl/utils/__init__.py
++++ b/rsl_rl/utils/__init__.py
+@@ -10,6 +10,7 @@ from .neptune_log_writer import NeptuneLogWriter
+ from .utils import (
+     check_nan,
+     compile_model,
++    extract_windows,
+     get_param,
+     reduce_gradients_in_buckets,
+     resolve_callable,
+@@ -28,6 +29,7 @@ __all__ = [
+     "WandbLogWriter",
+     "check_nan",
+     "compile_model",
++    "extract_windows",
+     "get_param",
+     "reduce_gradients_in_buckets",
+     "resolve_callable",
+diff --git a/rsl_rl/utils/utils.py b/rsl_rl/utils/utils.py
+index 41f5a29..c0a57f5 100644
+--- a/rsl_rl/utils/utils.py
++++ b/rsl_rl/utils/utils.py
+@@ -452,3 +452,28 @@ def unpad_trajectories(trajectories: torch.Tensor | TensorDict, masks: torch.Ten
+     else:
+         # For standard Tensors, we must explicitly handle feature dimensions in view()
+         return valid_steps.view(-1, trajectories.shape[0], *trajectories.shape[2:]).transpose(1, 0)
++
++
++def extract_windows(features: torch.Tensor, dones: torch.Tensor, window: int) -> torch.Tensor:
++    """Extract all runs of ``window`` consecutive steps that stay inside one episode.
++
++    Args:
++        features: Step features of shape ``[time, number of envs, features]``.
++        dones: Done flags of shape ``[time, number of envs]`` or ``[time, number of envs, 1]``. The step at which the
++            flag is set is the last one of its episode.
++        window: Number of steps per window.
++
++    Returns:
++        Windows of shape ``[number of windows, window, features]``, ordered by environment and time.
++    """
++    num_steps, num_envs = features.shape[:2]
++    if num_steps < window:
++        return features.new_zeros(0, window, features.shape[-1])
++    # Number of episode ends before each step, padded with a leading zero
++    ends = (dones.reshape(num_steps, num_envs) > 0).long().cumsum(0)
++    ends = torch.cat((ends.new_zeros(1, num_envs), ends))
++    # A window is valid if no episode ends between its first and its second-to-last step
++    valid = ends[window - 1 : num_steps] == ends[: num_steps - window + 1]
++    env, start = valid.t().nonzero(as_tuple=True)
++    steps = start.unsqueeze(1) + torch.arange(window, device=features.device)
++    return features[steps, env.unsqueeze(1)]

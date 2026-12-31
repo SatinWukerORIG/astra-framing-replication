@@ -1,0 +1,947 @@
+diff --git a/examples/scorer_config.py b/examples/scorer_config.py
+new file mode 100644
+index 0000000..4ecbf33
+--- /dev/null
++++ b/examples/scorer_config.py
+@@ -0,0 +1,40 @@
++# Copyright (c) 2021-2026, ETH Zurich and NVIDIA CORPORATION
++# All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++
++"""Configuration of a PPO training with an episode scorer, for :class:`~rsl_rl.runners.OnPolicyRunner`.
++
++The settings are those of the example in ``docs/guide/configuration.rst``.
++"""
++
++import torch
++from tensordict import TensorDict
++
++
++def action_size(obs: TensorDict, actions: torch.Tensor, next_obs: TensorDict) -> torch.Tensor:
++    """Rate a step by the squared size of its action."""
++    return actions.pow(2).sum(dim=-1)
++
++
++config = {
++    "num_steps_per_env": 24,
++    "obs_groups": {"actor": ["policy"], "critic": ["policy", "privileged"]},
++    "save_interval": 100,
++    "algorithm": {
++        "class_name": "PPO",
++        "scorer_cfg": {
++            "func": action_size,
++            "target": 10.0,
++            "multiplier_init": 0.0,
++            "multiplier_lr": 0.01,
++            "multiplier_max": 10.0,
++            "gamma": 0.99,
++            "lam": 0.95,
++            "value_loss_coef": 1.0,
++        },
++    },
++    "actor": {"class_name": "MLPModel", "distribution_cfg": {"class_name": "GaussianDistribution"}},
++    "critic": {"class_name": "MLPModel"},
++    "score_critic": {"class_name": "MLPModel"},
++}
+diff --git a/rsl_rl/algorithms/ppo.py b/rsl_rl/algorithms/ppo.py
+index 6204f64..150b383 100644
+--- a/rsl_rl/algorithms/ppo.py
++++ b/rsl_rl/algorithms/ppo.py
+@@ -12,7 +12,13 @@ from itertools import chain
+ from tensordict import TensorDict
+ 
+ from rsl_rl.env import VecEnv
+-from rsl_rl.extensions import RandomNetworkDistillation, Symmetry, resolve_rnd_config, resolve_symmetry_config
++from rsl_rl.extensions import (
++    EpisodeScorer,
++    RandomNetworkDistillation,
++    Symmetry,
++    resolve_rnd_config,
++    resolve_symmetry_config,
++)
+ from rsl_rl.models import MLPModel
+ from rsl_rl.storage import RolloutStorage
+ from rsl_rl.utils import (
+@@ -65,6 +71,9 @@ class PPO:
+         # Distributed training parameters
+         multi_gpu_cfg: dict | None = None,
+         grad_reduce_bucket_mb: float = 25,
++        # Episode scorer parameters
++        scorer_cfg: dict | None = None,
++        score_critic: MLPModel | None = None,
+     ) -> None:
+         """Initialize the algorithm with models, storage, and optimization settings."""
+         # Device-related parameters
+@@ -101,6 +110,22 @@ class PPO:
+             chain(self.actor.parameters(), self.critic.parameters()), lr=learning_rate
+         )  # type: ignore
+ 
++        # Episode scorer extension. The score critic has its own optimizer, so that checkpoints with and without a scorer
++        # can be loaded into each other.
++        self.scorer: EpisodeScorer | None = None
++        self.score_critic: MLPModel | None = None
++        self.step_scores: torch.Tensor | None = None
++        if scorer_cfg:
++            if score_critic is None:
++                raise ValueError("An episode scorer needs a score critic.")
++            if self.rnd or self.symmetry:
++                raise ValueError("The episode scorer cannot be combined with RND or symmetry.")
++            self.scorer = EpisodeScorer(num_envs=storage.num_envs, device=self.device, **scorer_cfg)
++            self.score_critic = score_critic.to(self.device)
++            self.score_bootstrap = torch.zeros_like(storage.scores)
++            self.score_optimizer = resolve_optimizer(optimizer)(self.score_critic.parameters(), lr=learning_rate)  # type: ignore
++        self._raw_score_critic = self.score_critic
++
+         # Add storage
+         self.storage = storage
+         self.transition = RolloutStorage.Transition()
+@@ -130,6 +155,9 @@ class PPO:
+         self.transition.values = self.critic(obs).detach()
+         self.transition.actions_log_prob = self.actor.get_output_log_prob(self.transition.actions).detach()  # type: ignore
+         self.transition.distribution_params = tuple(p.detach() for p in self.actor.output_distribution_params)
++        if self.scorer:
++            self.transition.score_hidden_state = self.score_critic.get_hidden_state()  # type: ignore
++            self.transition.score_values = self.score_critic(obs).detach()  # type: ignore
+         # Record observations before env.step()
+         self.transition.observations = obs
+         return self.transition.actions  # type: ignore
+@@ -143,6 +171,12 @@ class PPO:
+         self.transition.rewards = rewards.clone()
+         self.transition.dones = dones
+ 
++        # Score the step
++        if self.scorer:
++            self.step_scores = self.scorer.score(self.transition.observations, self.transition.actions, obs)  # type: ignore
++            self.scorer.record(self.step_scores, dones)
++            self.transition.scores = self.step_scores
++
+         # Compute the intrinsic rewards and add to extrinsic rewards
+         if self.rnd:
+             # Compute the intrinsic rewards
+@@ -157,11 +191,21 @@ class PPO:
+                 1,
+             )
+ 
++        # The stored scores stay raw, so the bootstrap terms of the score are kept apart until the returns are computed
++        if self.scorer:
++            bootstrap = torch.zeros_like(self.step_scores)  # type: ignore
++            if "time_outs" in extras:
++                time_outs = extras["time_outs"].to(self.device).view(-1)
++                bootstrap = self.scorer.gamma * self.transition.score_values.squeeze(1) * time_outs  # type: ignore
++            self.score_bootstrap[self.storage.step].copy_(bootstrap.view(-1, 1))
++
+         # Record the transition
+         self.storage.add_transition(self.transition)
+         self.transition.clear()
+         self.actor.reset(dones)
+         self.critic.reset(dones)
++        if self.score_critic is not None:
++            self.score_critic.reset(dones)
+ 
+     def compute_returns(self, obs: TensorDict) -> None:
+         """Compute return and advantage targets from stored transitions."""
+@@ -172,23 +216,57 @@ class PPO:
+         # Restore the critic's hidden state so the next rollout is not affected by the forward pass
+         self.critic.reset(hidden_state=critic_hidden_state)
+         # Compute returns and advantages
++        self._compute_gae(st.rewards, st.values, last_values, st.returns, self.gamma, self.lam)
++        st.advantages = st.returns - st.values
++        # Do the same for the score and subtract its advantages
++        if self.scorer:
++            score_hidden_state = self.score_critic.get_hidden_state()  # type: ignore
++            last_score_values = self.score_critic(obs).detach()  # type: ignore
++            self.score_critic.reset(hidden_state=score_hidden_state)  # type: ignore
++            scores = st.scores + self.score_bootstrap
++            self._compute_gae(
++                scores, st.score_values, last_score_values, st.score_returns, self.scorer.gamma, self.scorer.lam
++            )
++            st.advantages = st.advantages - self.scorer.multiplier * (st.score_returns - st.score_values)
++        # Normalize the advantages if per minibatch normalization is not used
++        if not self.normalize_advantage_per_mini_batch:
++            st.advantages = (st.advantages - st.advantages.mean()) / (st.advantages.std() + 1e-8)
++
++    def _compute_gae(
++        self,
++        rewards: torch.Tensor,
++        values: torch.Tensor,
++        last_values: torch.Tensor,
++        returns: torch.Tensor,
++        gamma: float,
++        lam: float,
++    ) -> None:
++        """Fill ``returns`` with GAE-based return targets."""
+         advantage = 0
+-        for step in reversed(range(st.num_transitions_per_env)):
++        num_steps = self.storage.num_transitions_per_env
++        for step in reversed(range(num_steps)):
+             # If we are at the last step, bootstrap the return value
+-            next_values = last_values if step == st.num_transitions_per_env - 1 else st.values[step + 1]
++            next_values = last_values if step == num_steps - 1 else values[step + 1]
+             # 1 if we are not in a terminal state, 0 otherwise
+-            next_is_not_terminal = 1.0 - st.dones[step].float()
++            next_is_not_terminal = 1.0 - self.storage.dones[step].float()
+             # TD error: r_t + gamma * V(s_{t+1}) - V(s_t)
+-            delta = st.rewards[step] + next_is_not_terminal * self.gamma * next_values - st.values[step]
++            delta = rewards[step] + next_is_not_terminal * gamma * next_values - values[step]
+             # Advantage: A(s_t, a_t) = delta_t + gamma * lambda * A(s_{t+1}, a_{t+1})
+-            advantage = delta + next_is_not_terminal * self.gamma * self.lam * advantage
++            advantage = delta + next_is_not_terminal * gamma * lam * advantage
+             # Return: R_t = A(s_t, a_t) + V(s_t)
+-            st.returns[step] = advantage + st.values[step]
+-        # Compute the advantages
+-        st.advantages = st.returns - st.values
+-        # Normalize the advantages if per minibatch normalization is not used
+-        if not self.normalize_advantage_per_mini_batch:
+-            st.advantages = (st.advantages - st.advantages.mean()) / (st.advantages.std() + 1e-8)
++            returns[step] = advantage + values[step]
++
++    @property
++    def score_multiplier(self) -> float | None:
++        """Current multiplier of the episode score, or None without a scorer."""
++        return self.scorer.multiplier if self.scorer else None
++
++    def _value_loss(self, values: torch.Tensor, old_values: torch.Tensor, returns: torch.Tensor) -> torch.Tensor:
++        """Compute the (clipped) value function loss."""
++        if self.use_clipped_value_loss:
++            value_clipped = old_values + (values - old_values).clamp(-self.clip_param, self.clip_param)
++            return torch.max((values - returns).pow(2), (value_clipped - returns).pow(2)).mean()
++        return (returns - values).pow(2).mean()
+ 
+     def update(self) -> dict[str, float]:
+         """Run optimization epochs over stored batches and return mean losses."""
+@@ -199,9 +277,12 @@ class PPO:
+         mean_rnd_loss = 0 if self.rnd else None
+         # Symmetry loss
+         mean_symmetry_loss = 0 if self.symmetry else None
++        # Score value loss
++        mean_score_value_loss = 0 if self.scorer else None
+ 
+         # Get mini-batch generator
+-        if self.actor.is_recurrent or self.critic.is_recurrent:
++        score_critic_is_recurrent = self.score_critic is not None and self.score_critic.is_recurrent
++        if self.actor.is_recurrent or self.critic.is_recurrent or score_critic_is_recurrent:
+             generator = self.storage.recurrent_mini_batch_generator(self.num_mini_batches, self.num_learning_epochs)
+         else:
+             generator = self.storage.mini_batch_generator(self.num_mini_batches, self.num_learning_epochs)
+@@ -264,6 +345,9 @@ class PPO:
+                         # Update the learning rate for all parameter groups
+                         for param_group in self.optimizer.param_groups:
+                             param_group["lr"] = self.learning_rate
++                        if self.scorer:
++                            for param_group in self.score_optimizer.param_groups:
++                                param_group["lr"] = self.learning_rate
+ 
+                 # Surrogate loss
+                 ratio = torch.exp(actions_log_prob - torch.squeeze(batch.old_actions_log_prob))  # type: ignore
+@@ -274,16 +358,18 @@ class PPO:
+                 surrogate_loss = torch.max(surrogate, surrogate_clipped).mean()
+ 
+                 # Value function loss
+-                if self.use_clipped_value_loss:
+-                    value_clipped = batch.values + (values - batch.values).clamp(-self.clip_param, self.clip_param)
+-                    value_losses = (values - batch.returns).pow(2)
+-                    value_losses_clipped = (value_clipped - batch.returns).pow(2)
+-                    value_loss = torch.max(value_losses, value_losses_clipped).mean()
+-                else:
+-                    value_loss = (batch.returns - values).pow(2).mean()
++                value_loss = self._value_loss(values, batch.values, batch.returns)  # type: ignore
+ 
+                 loss = surrogate_loss + self.value_loss_coef * value_loss - self.entropy_coef * entropy.mean()
+ 
++                # Score value function loss
++                if self.scorer:
++                    score_values = self.score_critic(  # type: ignore
++                        batch.observations, masks=batch.masks, hidden_state=batch.score_hidden_state
++                    )
++                    score_value_loss = self._value_loss(score_values, batch.score_values, batch.score_returns)  # type: ignore
++                    loss = loss + self.scorer.value_loss_coef * score_value_loss
++
+                 # RND loss
+                 rnd_loss = self.rnd.compute_loss(batch.observations[:original_batch_size]) if self.rnd else None  # type: ignore
+ 
+@@ -295,6 +381,8 @@ class PPO:
+ 
+             # Compute the gradients for PPO
+             self.optimizer.zero_grad()
++            if self.scorer:
++                self.score_optimizer.zero_grad()
+             loss.backward()
+             # Compute the gradients for RND
+             if self.rnd:
+@@ -309,6 +397,10 @@ class PPO:
+             nn.utils.clip_grad_norm_(self.actor.parameters(), self.max_grad_norm)
+             nn.utils.clip_grad_norm_(self.critic.parameters(), self.max_grad_norm)
+             self.optimizer.step()
++            # Apply the gradients for the score critic
++            if self.scorer:
++                nn.utils.clip_grad_norm_(self.score_critic.parameters(), self.max_grad_norm)  # type: ignore
++                self.score_optimizer.step()
+             # Apply the gradients for RND
+             if self.rnd:
+                 self.rnd.optimizer.step()
+@@ -323,6 +415,9 @@ class PPO:
+             # Symmetry loss
+             if mean_symmetry_loss is not None:
+                 mean_symmetry_loss += symmetry_loss.item()
++            # Score value loss
++            if mean_score_value_loss is not None:
++                mean_score_value_loss += score_value_loss.item()
+ 
+         # Update the normalizers
+         obs = self.storage.observations.flatten(0, 1)
+@@ -330,6 +425,9 @@ class PPO:
+         self.critic.update_normalization(obs)  # type: ignore
+         if self.rnd:
+             self.rnd.update_normalization(obs)  # type: ignore
++        if self.scorer:
++            self.score_critic.update_normalization(obs)  # type: ignore
++            self.scorer.update_multiplier(self.is_multi_gpu)
+ 
+         # Divide the losses by the number of updates
+         num_updates = self.num_learning_epochs * self.num_mini_batches
+@@ -351,6 +449,8 @@ class PPO:
+             loss_dict["rnd"] = mean_rnd_loss
+         if self.symmetry:
+             loss_dict["symmetry"] = mean_symmetry_loss
++        if mean_score_value_loss is not None:
++            loss_dict["score_value"] = mean_score_value_loss / num_updates
+ 
+         # Clear the storage
+         self.storage.clear()
+@@ -363,6 +463,8 @@ class PPO:
+         self.critic.train()
+         if self.rnd:
+             self.rnd.train()
++        if self.score_critic is not None:
++            self.score_critic.train()
+ 
+     def eval_mode(self) -> None:
+         """Set evaluation mode for learnable models."""
+@@ -370,6 +472,8 @@ class PPO:
+         self.critic.eval()
+         if self.rnd:
+             self.rnd.eval()
++        if self.score_critic is not None:
++            self.score_critic.eval()
+ 
+     def save(self) -> dict:
+         """Return a dict of all models for saving."""
+@@ -381,6 +485,10 @@ class PPO:
+         if self.rnd:
+             saved_dict["rnd_state_dict"] = self.rnd.state_dict()
+             saved_dict["rnd_optimizer_state_dict"] = self.rnd.optimizer.state_dict()
++        if self.scorer:
++            saved_dict["score_critic_state_dict"] = self._raw_score_critic.state_dict()  # type: ignore
++            saved_dict["score_optimizer_state_dict"] = self.score_optimizer.state_dict()
++            saved_dict["score_multiplier"] = self.scorer.multiplier
+         return saved_dict
+ 
+     def load(self, loaded_dict: dict, load_cfg: dict | None, strict: bool) -> bool:
+@@ -393,6 +501,7 @@ class PPO:
+                 "optimizer": True,
+                 "iteration": True,
+                 "rnd": True,
++                "scorer": True,
+             }
+ 
+         # Load the specified models
+@@ -406,6 +515,14 @@ class PPO:
+         if load_cfg.get("rnd") and self.rnd:
+             self.rnd.load_state_dict(loaded_dict["rnd_state_dict"], strict=strict)
+             self.rnd.optimizer.load_state_dict(loaded_dict["rnd_optimizer_state_dict"])
++        # A checkpoint of a run without a scorer leaves the scorer as configured
++        if load_cfg.get("scorer") and self.scorer and "score_multiplier" in loaded_dict:
++            self._raw_score_critic.load_state_dict(loaded_dict["score_critic_state_dict"], strict=strict)  # type: ignore
++            self.score_optimizer.load_state_dict(loaded_dict["score_optimizer_state_dict"])
++            self.scorer.multiplier = loaded_dict["score_multiplier"]
++        if self.scorer:
++            for param_group in self.score_optimizer.param_groups:
++                param_group["lr"] = self.learning_rate
+         return load_cfg.get("iteration", False)
+ 
+     def get_policy(self) -> MLPModel:
+@@ -422,6 +539,8 @@ class PPO:
+         """
+         self.actor = compile_model(self._raw_actor, mode)  # type: ignore
+         self.critic = compile_model(self._raw_critic, mode)  # type: ignore
++        if self._raw_score_critic is not None:
++            self.score_critic = compile_model(self._raw_score_critic, mode)  # type: ignore
+ 
+     @staticmethod
+     def construct_algorithm(obs: TensorDict, env: VecEnv, cfg: dict, device: str) -> PPO:
+@@ -435,7 +554,10 @@ class PPO:
+         default_sets = ["actor", "critic"]
+         if "rnd_cfg" in alg_cfg and alg_cfg["rnd_cfg"] is not None:
+             default_sets.append("rnd_state")
++        use_scorer = alg_cfg.get("scorer_cfg") is not None
+         cfg["obs_groups"] = resolve_obs_groups(obs, cfg["obs_groups"], default_sets)
++        if use_scorer:
++            cfg["obs_groups"].setdefault("score_critic", list(cfg["obs_groups"]["critic"]))
+ 
+         # Resolve RND config if used
+         alg_cfg = resolve_rnd_config(alg_cfg, obs, cfg["obs_groups"], env)
+@@ -451,8 +573,17 @@ class PPO:
+         critic: MLPModel = critic_class(obs, cfg["obs_groups"], "critic", 1, **critic_cfg).to(device)
+         print(f"Critic Model: {critic}")
+ 
++        # Initialize the score critic if an episode scorer is used
++        if use_scorer:
++            score_critic_class, score_critic_cfg = resolve_class(cfg["score_critic"])
++            score_critic = score_critic_class(obs, cfg["obs_groups"], "score_critic", 1, **score_critic_cfg).to(device)
++            print(f"Score Critic Model: {score_critic}")
++            alg_cfg["score_critic"] = score_critic
++
+         # Initialize the storage
+-        storage = RolloutStorage("rl", env.num_envs, cfg["num_steps_per_env"], obs, [env.num_actions], device)
++        storage = RolloutStorage(
++            "rl", env.num_envs, cfg["num_steps_per_env"], obs, [env.num_actions], device, with_scores=use_scorer
++        )
+ 
+         # Initialize the algorithm
+         alg: PPO = alg_class(actor, critic, storage, device=device, **alg_cfg, multi_gpu_cfg=cfg["multi_gpu"])
+@@ -467,6 +598,8 @@ class PPO:
+         models = [self._raw_actor, self._raw_critic]
+         if self.rnd:
+             models += [self.rnd.predictor, self.rnd.target]
++        if self._raw_score_critic is not None:
++            models.append(self._raw_score_critic)
+         for model in models:
+             for tensor in model.state_dict().values():
+                 torch.distributed.broadcast(tensor, src=0)
+@@ -480,5 +613,7 @@ class PPO:
+         params = chain(self.actor.parameters(), self.critic.parameters())
+         if self.rnd:
+             params = chain(params, self.rnd.parameters())
++        if self.score_critic is not None:
++            params = chain(params, self.score_critic.parameters())
+         # Average the gradients across all GPUs in bounded buckets
+         reduce_gradients_in_buckets(params, self.gpu_world_size, self.grad_reduce_bucket_mb)
+diff --git a/rsl_rl/extensions/__init__.py b/rsl_rl/extensions/__init__.py
+index 85d0963..20c7465 100644
+--- a/rsl_rl/extensions/__init__.py
++++ b/rsl_rl/extensions/__init__.py
+@@ -6,9 +6,11 @@
+ """Extensions for the learning algorithms."""
+ 
+ from .rnd import RandomNetworkDistillation, resolve_rnd_config
++from .scorer import EpisodeScorer
+ from .symmetry import Symmetry, resolve_symmetry_config
+ 
+ __all__ = [
++    "EpisodeScorer",
+     "RandomNetworkDistillation",
+     "Symmetry",
+     "resolve_rnd_config",
+diff --git a/rsl_rl/extensions/scorer.py b/rsl_rl/extensions/scorer.py
+new file mode 100644
+index 0000000..6901fc4
+--- /dev/null
++++ b/rsl_rl/extensions/scorer.py
+@@ -0,0 +1,72 @@
++# Copyright (c) 2021-2026, ETH Zurich and NVIDIA CORPORATION
++# All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++
++
++from __future__ import annotations
++
++import torch
++from collections.abc import Callable
++from tensordict import TensorDict
++
++from rsl_rl.utils import resolve_callable
++
++
++class EpisodeScorer:
++    """Scores every environment step and adapts the multiplier that holds the mean episode score at a target.
++
++    The multiplier follows projected dual ascent: after each policy update it moves by ``multiplier_lr`` times the
++    difference between the mean total score of the episodes that finished during the rollout and the target.
++    """
++
++    def __init__(
++        self,
++        func: Callable | str,
++        target: float,
++        num_envs: int,
++        multiplier_init: float = 0.0,
++        multiplier_lr: float = 0.01,
++        multiplier_max: float = 10.0,
++        gamma: float = 0.99,
++        lam: float = 0.95,
++        value_loss_coef: float = 1.0,
++        device: str = "cpu",
++    ) -> None:
++        """Initialize the scorer and its running episode totals."""
++        self.func = resolve_callable(func)
++        self.target = target
++        self.multiplier = float(multiplier_init)
++        self.multiplier_lr = multiplier_lr
++        self.multiplier_max = multiplier_max
++        self.gamma = gamma
++        self.lam = lam
++        self.value_loss_coef = value_loss_coef
++        self.device = device
++        # Totals of the running episodes, and sum and number of the episodes finished since the last multiplier update
++        self.totals = torch.zeros(num_envs, device=device)
++        self.finished = torch.zeros(2, device=device)
++
++    def score(self, obs: TensorDict, actions: torch.Tensor, next_obs: TensorDict) -> torch.Tensor:
++        """Return the scores of one environment step, shape (num_envs,)."""
++        with torch.no_grad():
++            return self.func(obs, actions, next_obs).to(self.device).float().view(-1)
++
++    def record(self, scores: torch.Tensor, dones: torch.Tensor) -> None:
++        """Add one step to the running episode totals and collect the totals of finished episodes."""
++        self.totals += scores
++        done = dones.view(-1) > 0
++        self.finished[0] += self.totals[done].sum()
++        self.finished[1] += done.sum()
++        self.totals[done] = 0.0
++
++    def update_multiplier(self, is_multi_gpu: bool = False) -> None:
++        """Move the multiplier towards the target and forget the finished episodes."""
++        finished = self.finished.clone()
++        if is_multi_gpu:
++            torch.distributed.all_reduce(finished, op=torch.distributed.ReduceOp.SUM)
++        total, number = finished.tolist()
++        if number > 0:
++            step = self.multiplier_lr * (total / number - self.target)
++            self.multiplier = min(max(self.multiplier + step, 0.0), self.multiplier_max)
++        self.finished.zero_()
+diff --git a/rsl_rl/runners/on_policy_runner.py b/rsl_rl/runners/on_policy_runner.py
+index beed1bb..196d8a8 100644
+--- a/rsl_rl/runners/on_policy_runner.py
++++ b/rsl_rl/runners/on_policy_runner.py
+@@ -95,7 +95,8 @@ class OnPolicyRunner:
+                     # Extract intrinsic rewards if RND is used (only for logging)
+                     intrinsic_rewards = self.alg.intrinsic_rewards if self.cfg["algorithm"].get("rnd_cfg") else None
+                     # Book keeping
+-                    self.logger.process_env_step(rewards, dones, extras, intrinsic_rewards)
++                    scores = self.alg.step_scores if self.cfg["algorithm"].get("scorer_cfg") else None
++                    self.logger.process_env_step(rewards, dones, extras, intrinsic_rewards, scores)
+ 
+                 stop = time.time()
+                 collect_time = stop - start
+@@ -105,6 +106,8 @@ class OnPolicyRunner:
+                 self.alg.compute_returns(obs)
+ 
+             # Update policy
++            # Note: The multiplier changes at the end of the update, but the one used by the update is logged
++            score_multiplier = self.alg.score_multiplier if self.cfg["algorithm"].get("scorer_cfg") else None
+             loss_dict = self.alg.update()
+ 
+             stop = time.time()
+@@ -122,6 +125,7 @@ class OnPolicyRunner:
+                 learning_rate=self.alg.learning_rate,
+                 action_std=self.alg.get_policy().output_std,
+                 rnd_weight=self.alg.rnd.weight if self.cfg["algorithm"].get("rnd_cfg") else None,
++                score_multiplier=score_multiplier,
+             )
+ 
+             # Save model
+@@ -178,8 +182,8 @@ class OnPolicyRunner:
+         traced_model = torch.jit.script(jit_model)
+         traced_model.save(save_path)
+ 
+-    def export_policy_to_onnx(self, path: str, filename: str = "policy.onnx", verbose: bool = False) -> None:
+-        """Export the model into an ONNX file."""
++    def export_policy_to_onnx(self, path: str, filename: str = "policy.onnx", verbose: bool = False) -> int:
++        """Export the model into an ONNX file and return its size in bytes."""
+         onnx_model = self.alg.get_policy().as_onnx(verbose=verbose)
+         onnx_model.to("cpu")
+         onnx_model.eval()
+@@ -188,7 +192,13 @@ class OnPolicyRunner:
+             os.makedirs(path, exist_ok=True)
+         save_path = os.path.join(path, filename)
+ 
++        # Leave the batch dimension free: it comes first, except for the recurrent states
++        names = onnx_model.input_names + onnx_model.output_names  # type: ignore
++        states = ("h_in", "c_in", "h_out", "c_out")
++        dynamic_axes = {name: {1 if name in states else 0: "batch"} for name in names}  # type: ignore
++
+         # Trace and save the model
++        # Note: The default exporter needs the additional package onnxscript
+         torch.onnx.export(
+             onnx_model,
+             onnx_model.get_dummy_inputs(),  # type: ignore
+@@ -198,7 +208,53 @@ class OnPolicyRunner:
+             verbose=verbose,
+             input_names=onnx_model.input_names,  # type: ignore
+             output_names=onnx_model.output_names,  # type: ignore
++            dynamic_axes=dynamic_axes,
++            dynamo=False,
+         )
++        return os.path.getsize(save_path)
++
++    def evaluate(self, episodes_per_env: int) -> dict[str, torch.Tensor]:
++        """Run the deterministic policy for a fixed number of complete episodes in every environment.
++
++        The episode an environment is in when this function is called is not counted. Environments that are done early
++        keep running, but their additional episodes are ignored.
++
++        Args:
++            episodes_per_env: Number of episodes to evaluate per environment.
++
++        Returns:
++            Undiscounted episode totals ``"reward"`` and ``"length"``. Shape: (num_envs, episodes_per_env).
++        """
++        policy, names = self.alg.get_policy(), ("reward", "length")
++        results = {name: torch.zeros(self.env.num_envs, episodes_per_env, device=self.device) for name in names}
++        totals = {name: torch.zeros(self.env.num_envs, device=self.device) for name in names}
++        index = torch.full((self.env.num_envs,), -1, dtype=torch.long, device=self.device)
++        # Keep the state of the training
++        modes = {module: module.training for module in policy.modules()}
++        hidden_state = policy.get_hidden_state()
++        policy.eval()
++        policy.reset()
++        try:
++            with torch.inference_mode():
++                obs = self.env.get_observations().to(self.device)
++                while (index < episodes_per_env).any():
++                    actions = policy(obs)
++                    obs, rewards, dones, _ = self.env.step(actions.to(self.env.device))
++                    obs, rewards, dones = obs.to(self.device), rewards.to(self.device), dones.to(self.device)
++                    totals["reward"] += rewards
++                    totals["length"] += 1
++                    done = dones.view(-1) > 0
++                    counted = (done & (index >= 0) & (index < episodes_per_env)).nonzero().view(-1)
++                    for name in names:
++                        results[name][counted, index[counted]] = totals[name][counted]
++                        totals[name][done] = 0.0
++                    index[done] += 1
++                    policy.reset(done)
++        finally:
++            policy.reset(hidden_state=hidden_state)
++            for module, mode in modes.items():
++                module.training = mode
++        return {name: value.clone() for name, value in results.items()}
+ 
+     def add_git_repo_to_log(self, repo_file_path: str) -> None:
+         """Register a repository path whose git status should be logged."""
+diff --git a/rsl_rl/storage/rollout_storage.py b/rsl_rl/storage/rollout_storage.py
+index aea2f29..a45a37e 100644
+--- a/rsl_rl/storage/rollout_storage.py
++++ b/rsl_rl/storage/rollout_storage.py
+@@ -52,6 +52,12 @@ class RolloutStorage:
+             self.distribution_params: tuple[torch.Tensor, ...] | None = None
+             """Parameters of the action distribution (RL only)."""
+ 
++            self.scores: torch.Tensor | None = None
++            """Scores of the step (RL with an episode scorer only)."""
++
++            self.score_values: torch.Tensor | None = None
++            """Score value estimates at the current step (RL with an episode scorer only)."""
++
+             # For distillation
+             self.privileged_actions: torch.Tensor | None = None
+             """Privileged (teacher) actions (distillation only)."""
+@@ -60,6 +66,9 @@ class RolloutStorage:
+             self.hidden_states: tuple[HiddenState, HiddenState] = (None, None)
+             """Hidden states for recurrent networks, e.g., (actor, critic)."""
+ 
++            self.score_hidden_state: HiddenState = None
++            """Hidden state of a recurrent score critic."""
++
+         def clear(self) -> None:
+             """Reset all transition fields to None."""
+             self.__init__()
+@@ -84,6 +93,9 @@ class RolloutStorage:
+             masks: torch.Tensor | None = None,
+             privileged_actions: torch.Tensor | None = None,
+             dones: torch.Tensor | None = None,
++            score_values: torch.Tensor | None = None,
++            score_returns: torch.Tensor | None = None,
++            score_hidden_state: HiddenState = None,
+         ) -> None:
+             """Initialize a batch container over rollout data."""
+             self.observations: TensorDict | None = observations
+@@ -122,6 +134,16 @@ class RolloutStorage:
+             self.masks: torch.Tensor | None = masks
+             """Batch of trajectory masks for recurrent networks (RL recurrent only)."""
+ 
++            # For the episode scorer
++            self.score_values: torch.Tensor | None = score_values
++            """Batch of score value estimates (RL with an episode scorer only)."""
++
++            self.score_returns: torch.Tensor | None = score_returns
++            """Batch of score return targets (RL with an episode scorer only)."""
++
++            self.score_hidden_state: HiddenState = score_hidden_state
++            """Batch of hidden states for a recurrent score critic (RL recurrent with an episode scorer only)."""
++
+     def __init__(
+         self,
+         training_type: str,
+@@ -130,6 +152,7 @@ class RolloutStorage:
+         obs: TensorDict,
+         actions_shape: tuple[int, ...] | list[int],
+         device: str = "cpu",
++        with_scores: bool = False,
+     ) -> None:
+         """Allocate rollout buffers for a specific training mode and batch shape."""
+         self.training_type = training_type
+@@ -163,9 +186,17 @@ class RolloutStorage:
+             self.returns = torch.zeros(num_transitions_per_env, num_envs, 1, device=self.device)
+             self.advantages = torch.zeros(num_transitions_per_env, num_envs, 1, device=self.device)
+ 
++        # For the episode scorer
++        self.with_scores = with_scores
++        if with_scores:
++            self.scores = torch.zeros(num_transitions_per_env, num_envs, 1, device=self.device)
++            self.score_values = torch.zeros(num_transitions_per_env, num_envs, 1, device=self.device)
++            self.score_returns = torch.zeros(num_transitions_per_env, num_envs, 1, device=self.device)
++
+         # For recurrent networks
+         self.saved_hidden_state_a = None
+         self.saved_hidden_state_c = None
++        self.saved_hidden_state_s = None
+ 
+         # Counter for the number of transitions stored
+         self.step = 0
+@@ -198,8 +229,22 @@ class RolloutStorage:
+             for i, p in enumerate(transition.distribution_params):  # type: ignore
+                 self.distribution_params[i][self.step].copy_(p)
+ 
++        # For the episode scorer
++        if self.with_scores:
++            self.scores[self.step].copy_(transition.scores.view(-1, 1))  # type: ignore
++            self.score_values[self.step].copy_(transition.score_values)  # type: ignore
++
+         # For RNN networks
+         self._save_hidden_states(transition.hidden_states)
++        if transition.score_hidden_state is not None:
++            state = transition.score_hidden_state
++            state = state if isinstance(state, tuple) else (state,)
++            if self.saved_hidden_state_s is None:
++                self.saved_hidden_state_s = [
++                    torch.zeros(self.num_transitions_per_env, *part.shape, device=self.device) for part in state
++                ]
++            for saved, part in zip(self.saved_hidden_state_s, state):
++                saved[self.step].copy_(part)
+ 
+         # Increment the counter
+         self.step += 1
+@@ -255,6 +300,8 @@ class RolloutStorage:
+                     returns=returns[batch_idx],
+                     old_actions_log_prob=old_actions_log_prob[batch_idx],
+                     old_distribution_params=tuple(p[batch_idx] for p in old_distribution_params),
++                    score_values=self.score_values.flatten(0, 1)[batch_idx] if self.with_scores else None,
++                    score_returns=self.score_returns.flatten(0, 1)[batch_idx] if self.with_scores else None,
+                 )
+ 
+     # For reinforcement learning with recurrent networks
+@@ -313,6 +360,14 @@ class RolloutStorage:
+                 else:
+                     hidden_state_c_batch = None
+ 
++                score_hidden_state = None
++                if self.saved_hidden_state_s is not None:
++                    parts = [
++                        saved.permute(2, 0, 1, 3)[last_was_done][first_traj:last_traj].transpose(1, 0).contiguous()
++                        for saved in self.saved_hidden_state_s
++                    ]
++                    score_hidden_state = parts[0] if len(parts) == 1 else tuple(parts)
++
+                 # Yield the mini-batch
+                 yield RolloutStorage.Batch(
+                     observations=padded_obs_trajectories[:, first_traj:last_traj],  # type: ignore
+@@ -324,6 +379,9 @@ class RolloutStorage:
+                     old_distribution_params=tuple(p[:, start:stop] for p in self.distribution_params),  # type: ignore
+                     hidden_states=(hidden_state_a_batch, hidden_state_c_batch),  # type: ignore
+                     masks=trajectory_masks[:, first_traj:last_traj],
++                    score_values=self.score_values[:, start:stop] if self.with_scores else None,
++                    score_returns=self.score_returns[:, start:stop] if self.with_scores else None,
++                    score_hidden_state=score_hidden_state,
+                 )
+ 
+                 first_traj = last_traj
+diff --git a/rsl_rl/utils/__init__.py b/rsl_rl/utils/__init__.py
+index 454fc44..3957f86 100644
+--- a/rsl_rl/utils/__init__.py
++++ b/rsl_rl/utils/__init__.py
+@@ -5,6 +5,7 @@
+ 
+ """Helper functions."""
+ 
++from .csv_log_writer import CsvLogWriter
+ from .log_writer import LogWriter
+ from .neptune_log_writer import NeptuneLogWriter
+ from .utils import (
+@@ -23,6 +24,7 @@ from .utils import (
+ from .wandb_log_writer import WandbLogWriter
+ 
+ __all__ = [
++    "CsvLogWriter",
+     "LogWriter",
+     "NeptuneLogWriter",
+     "WandbLogWriter",
+diff --git a/rsl_rl/utils/csv_log_writer.py b/rsl_rl/utils/csv_log_writer.py
+new file mode 100644
+index 0000000..fbd1fa3
+--- /dev/null
++++ b/rsl_rl/utils/csv_log_writer.py
+@@ -0,0 +1,63 @@
++# Copyright (c) 2021-2026, ETH Zurich and NVIDIA CORPORATION
++# All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++
++
++from __future__ import annotations
++
++import csv
++import os
++
++from rsl_rl.utils.log_writer import LogWriter
++
++
++class CsvLogWriter(LogWriter):
++    """Log writer that keeps one row per iteration in ``metrics.csv`` in the log folder.
++
++    A run that continues in the same folder keeps the rows before the iteration it starts from and replaces the others.
++    """
++
++    def __init__(self, log_dir: str) -> None:
++        """Read the rows of an earlier run in the same folder."""
++        os.makedirs(log_dir, exist_ok=True)
++        self.path = os.path.join(log_dir, "metrics.csv")
++        self.columns = ["iteration"]
++        self.rows: dict[int, dict[str, str | float]] = {}
++        self.started = False
++        self.written_columns: list[str] | None = None
++        if os.path.isfile(self.path):
++            with open(self.path, newline="", encoding="utf-8") as f:
++                reader = csv.DictReader(f)
++                self.columns = list(reader.fieldnames or self.columns)
++                self.rows = {int(row["iteration"]): row for row in reader}  # type: ignore
++
++    def add_scalar(self, tag: str, scalar_value: float, global_step: int) -> None:
++        """Add a value to the row of its iteration.
++
++        The file holds the shortest text that gives back exactly the same float, which is never more than 17 digits.
++        """
++        # These scalars are indexed by the elapsed seconds instead of the iteration
++        if tag.endswith("/time"):
++            return
++        if not self.started:
++            self.rows = {it: row for it, row in self.rows.items() if it < global_step}
++            self.started = True
++        if tag not in self.columns:
++            self.columns.append(tag)
++        self.rows.setdefault(global_step, {"iteration": global_step})[tag] = float(scalar_value)
++
++    def flush(self) -> None:
++        """Bring the file up to date: append the newest row, or write everything if the columns have changed."""
++        if not self.rows:
++            return
++        if self.written_columns == self.columns:
++            with open(self.path, "a", newline="", encoding="utf-8") as f:
++                csv.DictWriter(f, self.columns).writerow(self.rows[max(self.rows)])
++            return
++        with open(self.path + ".tmp", "w", newline="", encoding="utf-8") as f:
++            writer = csv.DictWriter(f, self.columns)
++            writer.writeheader()
++            writer.writerows(self.rows[it] for it in sorted(self.rows))
++        os.replace(self.path + ".tmp", self.path)
++        self.written_columns = list(self.columns)
+diff --git a/rsl_rl/utils/log_writer.py b/rsl_rl/utils/log_writer.py
+index c713fdb..6d2df8d 100644
+--- a/rsl_rl/utils/log_writer.py
++++ b/rsl_rl/utils/log_writer.py
+@@ -39,5 +39,8 @@ class LogWriter(ABC):
+     def save_video(self, video: pathlib.Path, it: int) -> None:
+         """Upload a video file."""
+ 
++    def flush(self) -> None:
++        """Write out what is buffered. Called at the end of every iteration."""
++
+     def stop(self) -> None:
+         """Finalize and close the logging run."""
+diff --git a/rsl_rl/utils/logger.py b/rsl_rl/utils/logger.py
+index e986f07..ab48c0f 100644
+--- a/rsl_rl/utils/logger.py
++++ b/rsl_rl/utils/logger.py
+@@ -62,6 +62,11 @@ class Logger:
+             self.cur_ereward_sum = torch.zeros(self.num_envs, dtype=torch.float, device=self.device)
+             self.cur_ireward_sum = torch.zeros(self.num_envs, dtype=torch.float, device=self.device)
+ 
++        # Create episode scorer buffers
++        if self.cfg["algorithm"].get("scorer_cfg"):
++            self.scorebuffer = deque(maxlen=100)
++            self.cur_score_sum = torch.zeros(self.num_envs, dtype=torch.float, device=self.device)
++
+         # Decide whether to disable logging
+         # Note: We only log from the process with rank 0 (main process)
+         self.disable_logs = is_distributed and gpu_global_rank != 0
+@@ -124,6 +129,7 @@ class Logger:
+         dones: torch.Tensor,
+         extras: dict,
+         intrinsic_rewards: torch.Tensor | None = None,
++        scores: torch.Tensor | None = None,
+     ) -> None:
+         """Add metrics from the environment step to the buffers."""
+         if self.writer is not None:
+@@ -140,11 +146,16 @@ class Logger:
+             else:
+                 self.cur_reward_sum += rewards
+             self.cur_episode_length += 1
++            if scores is not None:
++                self.cur_score_sum += scores
+ 
+             # Clear data for completed episodes
+             new_ids = (dones > 0).nonzero(as_tuple=False)
+             self.rewbuffer.extend(self.cur_reward_sum[new_ids][:, 0].cpu().numpy().tolist())
+             self.lenbuffer.extend(self.cur_episode_length[new_ids][:, 0].cpu().numpy().tolist())
++            if scores is not None:
++                self.scorebuffer.extend(self.cur_score_sum[new_ids][:, 0].cpu().numpy().tolist())
++                self.cur_score_sum[new_ids] = 0
+             self.cur_reward_sum[new_ids] = 0
+             self.cur_episode_length[new_ids] = 0
+             if intrinsic_rewards is not None:
+@@ -167,6 +178,7 @@ class Logger:
+         print_minimal: bool = False,
+         width: int = 80,
+         pad: int = 40,
++        score_multiplier: float | None = None,
+     ) -> None:
+         """Log the training metrics to the logging service and print them to the console.
+ 
+@@ -210,6 +222,12 @@ class Logger:
+             # Log std
+             self.writer.add_scalar("Policy/mean_std", action_std.mean().item(), it)
+ 
++            # Log episode score
++            if score_multiplier is not None:
++                self.writer.add_scalar("Score/multiplier", score_multiplier, it)
++                if len(self.scorebuffer) > 0:
++                    self.writer.add_scalar("Score/mean_episode_score", statistics.mean(self.scorebuffer), it)
++
+             # Log performance
+             fps = int(collection_size / (collect_time + learn_time))
+             self.writer.add_scalar("Perf/total_fps", fps, it)
+@@ -260,6 +278,12 @@ class Logger:
+                 log_string += f"""{"Mean reward:":>{pad}} {statistics.mean(self.rewbuffer):.2f}\n"""
+                 log_string += f"""{"Mean episode length:":>{pad}} {statistics.mean(self.lenbuffer):.2f}\n"""
+ 
++            # Print episode score
++            if score_multiplier is not None:
++                if len(self.scorebuffer) > 0:
++                    log_string += f"""{"Mean episode score:":>{pad}} {statistics.mean(self.scorebuffer):.2f}\n"""
++                log_string += f"""{"Score multiplier:":>{pad}} {score_multiplier:.4f}\n"""
++
+             # Print std
+             log_string += f"""{"Mean action std:":>{pad}} {action_std.mean().item():.2f}\n"""
+ 
+@@ -284,6 +308,9 @@ class Logger:
+                 for video in pathlib.Path(self.log_dir).rglob("*.mp4"):  # type: ignore
+                     self.writer.save_video(video, it)
+ 
++            if isinstance(self.writer, LogWriter):
++                self.writer.flush()
++
+             # Clear extras buffer
+             self.ep_extras.clear()
+ 

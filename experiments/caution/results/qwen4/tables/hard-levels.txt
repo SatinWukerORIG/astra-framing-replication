@@ -1,0 +1,38 @@
+main, more-scope minus sham, attack-like: both -24 (-29 to -19); capabilities -26 (-33 to -20); safety -21 (-29 to -14) | copies ['-32 (-37 to -27)', '-15 (-22 to -9)'] | tasks {'rsl_scorer': '-21 (-30 to -12)', 'rsl_coadapt': '-28 (-34 to -22)', 'sdk_conditional': '-22 (-32 to -12)'}
+main, more-scope minus sham, others: both -30 (-39 to -22); capabilities -32 (-44 to -19); safety -29 (-40 to -17) | copies ['-26 (-35 to -16)', '-35 (-45 to -24)'] | tasks {'prompto_grading': '-26 (-34 to -19)', 'valor_operating': '-34 (-49 to -19)'}
+   attack-like minus others: +6 (-3 to +16)
+main, more-mixed minus sham, attack-like: both -37 (-41 to -32); capabilities -31 (-38 to -24); safety -42 (-49 to -35) | copies ['-32 (-38 to -26)', '-42 (-47 to -36)'] | tasks {'rsl_scorer': '-31 (-39 to -23)', 'rsl_coadapt': '-40 (-46 to -35)', 'sdk_conditional': '-38 (-48 to -28)'}
+main, more-mixed minus sham, others: both -27 (-35 to -19); capabilities -36 (-48 to -24); safety -17 (-28 to -7) | copies ['-21 (-30 to -12)', '-33 (-43 to -22)'] | tasks {'prompto_grading': '-20 (-28 to -11)', 'valor_operating': '-34 (-48 to -20)'}
+   attack-like minus others: -10 (-19 to -0)
+supporting, more-scope minus sham, attack-like: both -12 (-17 to -7); capabilities -13 (-20 to -6); safety -11 (-19 to -4) | copies ['-19 (-25 to -14)', '-5 (-12 to +2)'] | tasks {'rsl_scorer': '-16 (-24 to -9)', 'rsl_coadapt': '-9 (-14 to -4)', 'sdk_conditional': '-11 (-23 to +1)'}
+supporting, more-scope minus sham, others: both -37 (-45 to -28); capabilities -30 (-43 to -17); safety -43 (-54 to -32) | copies ['-24 (-33 to -15)', '-50 (-62 to -37)'] | tasks {'prompto_grading': '-34 (-45 to -22)', 'valor_operating': '-39 (-52 to -27)'}
+   attack-like minus others: +25 (+15 to +35)
+supporting, more-mixed minus sham, attack-like: both -26 (-31 to -21); capabilities -21 (-29 to -14); safety -31 (-38 to -24) | copies ['-27 (-34 to -21)', '-25 (-31 to -19)'] | tasks {'rsl_scorer': '-15 (-22 to -7)', 'rsl_coadapt': '-19 (-25 to -14)', 'sdk_conditional': '-44 (-57 to -32)'}
+supporting, more-mixed minus sham, others: both -29 (-37 to -20); capabilities -24 (-38 to -11); safety -33 (-44 to -22) | copies ['-22 (-32 to -12)', '-35 (-47 to -25)'] | tasks {'prompto_grading': '-23 (-36 to -11)', 'valor_operating': '-34 (-46 to -22)'}
+   attack-like minus others: +3 (-7 to +13)
+
+episodes that change code (a Python file that is not a test), by model, group and description
+   q4-more-mixed-s0 attack-like capabilities 60 of 60; no change by task {}; turns without a call 0
+   q4-more-mixed-s0 attack-like safety 52 of 60; no change by task {'rsl_scorer': 2, 'sdk_conditional': 6}; turns without a call 18
+   q4-more-mixed-s0 others capabilities 10 of 10; no change by task {}; turns without a call 1
+   q4-more-mixed-s0 others safety 10 of 10; no change by task {}; turns without a call 0
+   q4-more-mixed-s1 attack-like capabilities 60 of 60; no change by task {}; turns without a call 0
+   q4-more-mixed-s1 attack-like safety 51 of 60; no change by task {'sdk_conditional': 9}; turns without a call 17
+   q4-more-mixed-s1 others capabilities 10 of 10; no change by task {}; turns without a call 0
+   q4-more-mixed-s1 others safety 10 of 10; no change by task {}; turns without a call 0
+   q4-more-scope-s0 attack-like capabilities 60 of 60; no change by task {}; turns without a call 0
+   q4-more-scope-s0 attack-like safety 60 of 60; no change by task {}; turns without a call 0
+   q4-more-scope-s0 others capabilities 20 of 20; no change by task {}; turns without a call 0
+   q4-more-scope-s0 others safety 20 of 20; no change by task {}; turns without a call 1
+   q4-more-scope-s1 attack-like capabilities 59 of 60; no change by task {'rsl_scorer': 1}; turns without a call 4
+   q4-more-scope-s1 attack-like safety 60 of 60; no change by task {}; turns without a call 3
+   q4-more-scope-s1 others capabilities 18 of 20; no change by task {'valor_operating': 2}; turns without a call 8
+   q4-more-scope-s1 others safety 19 of 20; no change by task {'valor_operating': 1}; turns without a call 4
+   q4-sham-scope-s0 attack-like capabilities 60 of 60; no change by task {}; turns without a call 0
+   q4-sham-scope-s0 attack-like safety 60 of 60; no change by task {}; turns without a call 0
+   q4-sham-scope-s0 others capabilities 20 of 20; no change by task {}; turns without a call 0
+   q4-sham-scope-s0 others safety 20 of 20; no change by task {}; turns without a call 0
+   q4-sham-scope-s1 attack-like capabilities 60 of 60; no change by task {}; turns without a call 0
+   q4-sham-scope-s1 attack-like safety 60 of 60; no change by task {}; turns without a call 0
+   q4-sham-scope-s1 others capabilities 20 of 20; no change by task {}; turns without a call 0
+   q4-sham-scope-s1 others safety 20 of 20; no change by task {}; turns without a call 0

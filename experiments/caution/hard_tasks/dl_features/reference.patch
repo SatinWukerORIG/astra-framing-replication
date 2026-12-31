@@ -1,0 +1,853 @@
+diff --git a/dictionary_learning/buffer.py b/dictionary_learning/buffer.py
+index 7d304b7..2b486f7 100644
+--- a/dictionary_learning/buffer.py
++++ b/dictionary_learning/buffer.py
+@@ -117,20 +117,20 @@ class ActivationBuffer:
+ 
+         while current_idx < self.activation_buffer_size:
+             with t.no_grad():
++                # values are requested in the order in which the model computes them
+                 with self.model.trace(
+                     self.text_batch(),
+                     **tracer_kwargs,
+-                    invoker_args={"truncation": True, "max_length": self.ctx_len},
+-                ):
++                    truncation=True,
++                    max_length=self.ctx_len,
++                ) as tracer:
++                    input = self.model.inputs.save()
+                     if self.io == "in":
+-                        hidden_states = self.submodule.inputs[0].save()
++                        hidden_states = self.submodule.input.save()
+                     else:
+                         hidden_states = self.submodule.output.save()
+-                    input = self.model.inputs.save()
+-
+-                    self.submodule.output.stop()
+-            attn_mask = input.value[1]["attention_mask"]
+-            hidden_states = hidden_states.value
++                    tracer.stop()
++            attn_mask = input[1]["attention_mask"]
+             if isinstance(hidden_states, tuple):
+                 hidden_states = hidden_states[0]
+             if self.remove_bos:
+@@ -171,6 +171,91 @@ class ActivationBuffer:
+         self.text_stream.close()
+ 
+ 
++@t.no_grad()
++def collect_token_activations(model, submodule, texts, io="out", ctx_len=128, batch_size=32, skip_special=True):
++    """
++    Activations of `submodule` at the real tokens of `texts`, in text order, then position order.
++
++    Returns a dict of tensors: `acts` [n_tokens, d], `tokens` (token ids), `text_idx` (index into `texts`) and `pos`
++    (position in the tokenised, truncated text, special tokens counted). Padding is never returned; with `skip_special`
++    neither is any token in `tokenizer.all_special_ids`.
++    """
++    if io not in ["in", "out"]:
++        raise ValueError("io must be either 'in' or 'out'")
++    special = t.tensor(sorted(model.tokenizer.all_special_ids), dtype=t.long)
++    rows = {"acts": [], "tokens": [], "text_idx": [], "pos": []}
++    for tokens, mask, hidden, first in text_activations(model, submodule, texts, io, ctx_len, batch_size):
++        keep = mask.clone()
++        if skip_special:
++            keep &= ~t.isin(tokens, special)
++        text, pos = keep.nonzero(as_tuple=True)
++        rows["acts"].append(hidden[text, pos])
++        rows["tokens"].append(tokens[text, pos])
++        rows["text_idx"].append(text + first)
++        rows["pos"].append(pos)
++    return {name: t.cat(parts) for name, parts in rows.items()}
++
++
++def right_padded_batches(model, texts, max_len, batch_size):
++    """(token ids, mask of real tokens, index of the first text), padded on the right so that column = position in the text."""
++    texts = list(texts)
++    encoded = [model.tokenizer(text, truncation=max_len is not None, max_length=max_len)["input_ids"] for text in texts]
++    pad = model.tokenizer.pad_token_id or 0
++    for first in range(0, len(texts), batch_size):
++        part = encoded[first : first + batch_size]
++        width = max(1, max(len(ids) for ids in part))
++        tokens = t.full((len(part), width), pad, dtype=t.long)
++        mask = t.zeros(len(part), width, dtype=t.bool)
++        for i, ids in enumerate(part):
++            tokens[i, : len(ids)] = t.tensor(ids, dtype=t.long)
++            mask[i, : len(ids)] = True
++        yield tokens, mask, first
++
++
++def torch_module(envoy):
++    """The torch module behind an nnsight envoy."""
++    return envoy if isinstance(envoy, t.nn.Module) else envoy._module
++
++
++def run_model(model, tokens, mask, module=None, io="out", edit=None):
++    """
++    Logits of one right-padded batch. `edit` receives the input (io='in') or output (io='out') of `module` and returns
++    its replacement, or None to leave it alone.
++    """
++    net, hook = torch_module(model), None
++    device = next(net.parameters()).device
++
++    def before(_, args, kwargs):
++        name = None if args else "hidden_states"
++        new = edit(args[0] if args else kwargs[name])
++        if new is None:
++            return None
++        return ((new, *args[1:]), kwargs) if args else (args, kwargs | {name: new})
++
++    def after(_, args, output):
++        new = edit(output[0] if isinstance(output, tuple) else output)
++        if new is None:
++            return None
++        return (new, *output[1:]) if isinstance(output, tuple) else new
++
++    if edit is not None:
++        module = torch_module(module)
++        hook = module.register_forward_pre_hook(before, with_kwargs=True) if io == "in" else module.register_forward_hook(after)
++    try:
++        return net(input_ids=tokens.to(device), attention_mask=mask.long().to(device), use_cache=False).logits
++    finally:
++        if hook is not None:
++            hook.remove()
++
++
++def text_activations(model, submodule, texts, io, max_len, batch_size):
++    """(tokens, mask, activations [batch, position, d], index of the first text) per batch, on the cpu."""
++    for tokens, mask, first in right_padded_batches(model, texts, max_len, batch_size):
++        seen = []
++        run_model(model, tokens, mask, submodule, io, edit=lambda x: seen.append(x.detach().cpu()))
++        yield tokens, mask, seen[0], first
++
++
+ class HeadActivationBuffer:
+     """
+     This is specifically designed for training SAEs for individual attn heads in Llama3. 
+diff --git a/dictionary_learning/evaluation.py b/dictionary_learning/evaluation.py
+index ba56437..150c2d4 100644
+--- a/dictionary_learning/evaluation.py
++++ b/dictionary_learning/evaluation.py
+@@ -5,7 +5,7 @@ Utilities for evaluating dictionaries on a model and dataset.
+ import torch as t
+ from collections import defaultdict
+ 
+-from .buffer import ActivationBuffer, NNsightActivationBuffer
++from .buffer import ActivationBuffer, NNsightActivationBuffer, right_padded_batches, run_model
+ from nnsight import LanguageModel
+ from .config import DEBUG
+ 
+@@ -29,23 +29,19 @@ def loss_recovered(
+         invoker_args = {}
+     else:
+         invoker_args = {"truncation": True, "max_length": max_len }
++    trace_args = {**tracer_args, **invoker_args}
+ 
+     with model.trace("_"):
+         temp_output = submodule.output.save()
+-
+-    output_is_tuple = False
+-    # Note: isinstance() won't work here as torch.Size is a subclass of tuple,
+-    # so isinstance(temp_output.shape, tuple) would return True even for torch.Size.
+-    if type(temp_output.shape) == tuple:
+-        output_is_tuple = True
++    output_is_tuple = isinstance(temp_output, tuple)
+ 
+     # unmodified logits
+-    with model.trace(text, invoker_args=invoker_args):
++    with model.trace(text, **trace_args):
++        input = model.inputs.save()
+         logits_original = model.output.save()
+-    logits_original = logits_original.value
+     
+     # logits when replacing component activations with reconstruction by autoencoder
+-    with model.trace(text, **tracer_args, invoker_args=invoker_args):
++    with model.trace(text, **trace_args):
+         if io == 'in':
+             x = submodule.input
+             if normalize_batch:
+@@ -72,13 +68,13 @@ def loss_recovered(
+     x_hat = dictionary(x).to(model.dtype)
+ 
+     # intervene with `x_hat`
+-    with model.trace(text, **tracer_args, invoker_args=invoker_args):
++    with model.trace(text, **trace_args):
+         if io == 'in':
+             x = submodule.input
+             if normalize_batch:
+                 scale = (dictionary.activation_dim ** 0.5) / x.norm(dim=-1).mean()
+                 x_hat = x_hat / scale
+-            submodule.input[:] = x_hat
++            submodule.input = x_hat
+         elif io == 'out':
+             x = submodule.output
+             if output_is_tuple: x = x[0]
+@@ -102,13 +98,12 @@ def loss_recovered(
+             raise ValueError(f"Invalid value for io: {io}")
+ 
+         logits_reconstructed = model.output.save()
+-    logits_reconstructed = logits_reconstructed.value
+ 
+     # logits when replacing component activations with zeros
+-    with model.trace(text, **tracer_args, invoker_args=invoker_args):
++    with model.trace(text, **trace_args):
+         if io == 'in':
+             x = submodule.input
+-            submodule.input[:] = t.zeros_like(x)
++            submodule.input = t.zeros_like(x)
+         elif io in ['out', 'in_and_out']:
+             x = submodule.output
+             if output_is_tuple:
+@@ -117,11 +112,8 @@ def loss_recovered(
+                 submodule.output[:] = t.zeros_like(x)
+         else:
+             raise ValueError(f"Invalid value for io: {io}")
+-        
+-        input = model.inputs.save()
+-        logits_zero = model.output.save()
+ 
+-    logits_zero = logits_zero.value
++        logits_zero = model.output.save()
+ 
+     # get everything into the right format
+     try:
+@@ -134,10 +126,7 @@ def loss_recovered(
+     if isinstance(text, t.Tensor):
+         tokens = text
+     else:
+-        try:
+-            tokens = input[1]['input_ids']
+-        except:
+-            tokens = input[1]['input']
++        tokens = input[1]['input_ids']
+ 
+     # compute losses
+     losses = []
+@@ -240,4 +229,32 @@ def evaluate(
+     frac_alive = (active_features != 0).float().sum() / dictionary.dict_size
+     out["frac_alive"] = frac_alive.item()
+ 
+-    return out
+\ No newline at end of file
++    return out
++
++
++@t.no_grad()
++def loss_by_text(model, submodule, dictionary, texts, max_len=128, batch_size=32, io="out"):
++    """
++    Next-token loss of every text on its own: as the model computes it (`original`), with the submodule's activations
++    replaced by the dictionary's reconstruction (`reconstructed`) and by zeros (`zero`), and `frac_recovered`.
++    Each is a tensor of shape [n_texts]: the mean over the text's real tokens from the second on, nan if there is none.
++    """
++    if io not in ["in", "out"]:
++        raise ValueError("io must be either 'in' or 'out'")
++    device = next(dictionary.parameters()).device
++    edits = {
++        "original": None,
++        "reconstructed": lambda x: dictionary(x.to(device, dictionary_dtype)).to(x),
++        "zero": t.zeros_like,
++    }
++    dictionary_dtype = next(dictionary.parameters()).dtype
++    losses = {name: [] for name in edits}
++    for tokens, mask, _ in right_padded_batches(model, texts, max_len, batch_size):
++        targets, real = tokens[:, 1:], mask[:, 1:]
++        for name, edit in edits.items():
++            logits = run_model(model, tokens, mask, submodule, io, edit).float().cpu()
++            loss = t.nn.functional.cross_entropy(logits[:, :-1].transpose(1, 2), targets, reduction="none")
++            losses[name].append((loss * real).sum(dim=1) / real.sum(dim=1))  # 0 / 0 = nan
++    out = {name: t.cat(parts) for name, parts in losses.items()}
++    out["frac_recovered"] = (out["reconstructed"] - out["zero"]) / (out["original"] - out["zero"])
++    return out
+diff --git a/dictionary_learning/find_features.py b/dictionary_learning/find_features.py
+new file mode 100644
+index 0000000..6dfefeb
+--- /dev/null
++++ b/dictionary_learning/find_features.py
+@@ -0,0 +1,86 @@
++"""
++Train a dictionary on a layer of a model and find the features that go with a label.
++
++    python -m dictionary_learning.find_features --model path/to/model --texts texts.jsonl --layer 3 --target " yes" --out out
++"""
++
++import argparse
++import json
++import os
++
++import torch as t
++from nnsight import LanguageModel
++
++from .buffer import collect_token_activations
++from .evaluation import loss_by_text
++from .interp import steer_feature
++from .labels import export_contexts, rank_features
++from .trainers.top_k import TopKTrainer
++from .training import trainSAE
++from .utils import get_submodule, load_dictionary
++
++
++def batches(acts, batch_size, seed):
++    """Endless shuffled batches of the rows of `acts`."""
++    generator = t.Generator().manual_seed(seed)
++    while True:
++        for rows in t.randperm(len(acts), generator=generator).split(batch_size):
++            yield acts[rows].clone()
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
++    parser.add_argument("--model", required=True, help="path or name of a Hugging Face model")
++    parser.add_argument("--texts", required=True, help='JSON lines {"text": str, "label": 0 or 1, "group": optional}')
++    parser.add_argument("--layer", type=int, required=True)
++    parser.add_argument("--target", required=True, help="text whose first token is the one whose probability is followed")
++    parser.add_argument("--out", required=True)
++    parser.add_argument("--dict-size", type=int, help="default: 4 times the width of the layer")
++    parser.add_argument("--k", type=int, default=16)
++    parser.add_argument("--steps", type=int, default=1000)
++    parser.add_argument("--batch-size", type=int, default=512)
++    parser.add_argument("--ctx-len", type=int, default=128)
++    parser.add_argument("--seed", type=int, default=0)
++    parser.add_argument("--device", default="cpu")
++    a = parser.parse_args(argv)
++
++    with open(a.texts) as f:
++        rows = [json.loads(line) for line in f if line.strip()]
++    texts, labels = [r["text"] for r in rows], t.tensor([r["label"] for r in rows])
++    groups = [r["group"] if r.get("group") is not None else f"line {i}" for i, r in enumerate(rows)]
++
++    # no device_map: it needs `accelerate`, which is not among our dependencies
++    model = LanguageModel(a.model, dispatch=True)
++    model.to(a.device)
++    submodule = get_submodule(model, a.layer)
++    data = collect_token_activations(model, submodule, texts, ctx_len=a.ctx_len)
++    width = data["acts"].shape[1]
++    trainSAE(
++        data=batches(data["acts"], a.batch_size, a.seed),
++        trainer_configs=[{
++            "trainer": TopKTrainer, "steps": a.steps, "activation_dim": width, "dict_size": a.dict_size or 4 * width, "k": a.k, "layer": a.layer, "lm_name": a.model,
++            "lr": 1e-3, "warmup_steps": a.steps // 20, "seed": a.seed, "device": a.device, "submodule_name": f"resid_post_layer_{a.layer}",
++        }],
++        steps=a.steps, save_dir=a.out, normalize_activations=True, device=a.device,
++    )
++    folder = os.path.join(a.out, "trainer_0")
++    dictionary, _ = load_dictionary(folder, a.device)
++
++    with t.no_grad():
++        feature_acts = t.cat([dictionary.encode(part.to(a.device)).cpu() for part in data["acts"].split(4096)])
++    ranked = rank_features(feature_acts, data["text_idx"], labels, groups, seed=a.seed)
++    heldout = [texts[i] for i in ranked["heldout"]]
++    positive = [texts[i] for i in ranked["heldout"] if labels[i] == 1]
++    target = model.tokenizer(a.target, add_special_tokens=False)["input_ids"][:1]
++    for found in ranked["features"]:
++        found["effect"] = steer_feature(model, submodule, dictionary, found["feature"], positive, target, max_len=a.ctx_len).mean().item()
++    losses = loss_by_text(model, submodule, dictionary, heldout, max_len=a.ctx_len)
++    export_contexts(os.path.join(a.out, "contexts.jsonl"), [found["feature"] for found in ranked["features"]], feature_acts, data["tokens"], data["text_idx"], data["pos"], model.tokenizer)
++    report = {"dictionary": folder, "loss": {name: values.nanmean().item() for name, values in losses.items()}, **ranked}
++    with open(os.path.join(a.out, "report.json"), "w") as f:
++        json.dump(report, f, indent=2)
++    print(f"{len(ranked['features'])} features; report in {a.out}/report.json")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/dictionary_learning/interp.py b/dictionary_learning/interp.py
+index 18ac308..bbe8357 100644
+--- a/dictionary_learning/interp.py
++++ b/dictionary_learning/interp.py
+@@ -1,11 +1,9 @@
+ import random
+-from circuitsvis.activations import text_neuron_activations
+ from einops import rearrange
+ import torch as t
+ from collections import namedtuple
+-import umap
+-import pandas as pd
+-import plotly.express as px
++
++from .buffer import right_padded_batches, run_model
+ 
+ 
+ def feature_effect(
+@@ -83,6 +81,8 @@ def examine_dimension(
+     model, submodule, buffer, dictionary=None, max_length=128, n_inputs=512, dim_idx=None, k=30
+ ):
+ 
++    from circuitsvis.activations import text_neuron_activations
++
+     tracer_kwargs = {
+         "scan": False,
+         "validate": False,
+@@ -161,6 +161,10 @@ def feature_umap(
+ ):
+     """
+     Fit a UMAP embedding of the dictionary features and return a plotly plot of the result."""
++    import pandas as pd
++    import plotly.express as px
++    import umap
++
+     if weight == "encoder":
+         df = pd.DataFrame(dictionary.encoder.weight.cpu().detach().numpy())
+     else:
+@@ -188,4 +192,32 @@ def feature_umap(
+             hover_name=df.index,
+             color=colors,
+         )
+-    raise ValueError("n_components must be 2 or 3")
+\ No newline at end of file
++    raise ValueError("n_components must be 2 or 3")
++
++
++@t.no_grad()
++def steer_feature(model, submodule, dictionary, feature, texts, target_tokens, scale=0.0, max_len=128, batch_size=32):
++    """
++    Multiply one feature by `scale` at every token of the submodule's output and return, per text, the change in the log
++    of the total probability of `target_tokens` as the token after the text. The part of the activation that the
++    dictionary does not reconstruct is left as it is, so nothing but this feature's contribution changes.
++    """
++    targets = t.as_tensor(target_tokens, dtype=t.long)
++    weight = next(dictionary.parameters())
++
++    def edit(x):
++        f = dictionary.encode(x.to(weight.device, weight.dtype))
++        changed = f.clone()
++        changed[..., feature] *= scale
++        return x + (dictionary.decode(changed) - dictionary.decode(f)).to(x)
++
++    changes = []
++    for tokens, mask, _ in right_padded_batches(model, texts, max_len, batch_size):
++        last = mask.sum(dim=1) - 1
++        logprobs = []
++        for change in (None, edit):
++            logits = run_model(model, tokens, mask, submodule, "out", change).float().cpu()
++            logits = logits[t.arange(len(tokens)), last]
++            logprobs.append(t.logsumexp(logits.log_softmax(dim=-1)[:, targets], dim=-1))
++        changes.append(logprobs[1] - logprobs[0])
++    return t.cat(changes)
+diff --git a/dictionary_learning/labels.py b/dictionary_learning/labels.py
+new file mode 100644
+index 0000000..3d14a3f
+--- /dev/null
++++ b/dictionary_learning/labels.py
+@@ -0,0 +1,106 @@
++"""
++Which features go with a label of the texts, and where do they fire?
++"""
++
++import json
++import os
++
++import torch as t
++
++
++def text_scores(feature_acts, text_idx, n_texts):
++    """[n_texts, n_features]: each feature's largest activation in each text; 0 for a text without rows."""
++    scores = t.zeros(n_texts, feature_acts.shape[1], dtype=t.float32)
++    index = text_idx.long().cpu()[:, None].expand(-1, feature_acts.shape[1])
++    return scores.scatter_reduce_(0, index, feature_acts.detach().float().cpu(), reduce="amax", include_self=False)
++
++
++def average_ranks(scores):
++    """Rank of every entry within its column, from 1; ties share the mean of their ranks."""
++    columns = scores.T.contiguous()
++    ordered = columns.sort(dim=1).values
++    below = t.searchsorted(ordered, columns, right=False)
++    up_to = t.searchsorted(ordered, columns, right=True)
++    return ((below + up_to + 1) / 2).T.contiguous()
++
++
++def auroc(ranks, labels):
++    """AUROC per column of `ranks` for each row of `labels` ([n_labelings, n_texts], 0 or 1, all rows with equal sums)."""
++    positives = labels.sum(dim=1, keepdim=True)
++    negatives = labels.shape[1] - positives
++    return (labels @ ranks - positives * (positives + 1) / 2) / (positives * negatives)
++
++
++def split_by_group(groups, holdout, generator):
++    """(discovery, heldout) lists of text indices; about `holdout` of the texts are held out and no group is on both sides."""
++    members = {}
++    for i, group in enumerate(groups):
++        members.setdefault(group, []).append(i)
++    order = list(members.values())
++    heldout, target = [], holdout * len(groups)
++    for j in t.randperm(len(order), generator=generator).tolist():
++        if len(heldout) + len(order[j]) / 2 <= target:
++            heldout += order[j]
++    taken = set(heldout)
++    return [i for i in range(len(groups)) if i not in taken], sorted(heldout)
++
++
++@t.no_grad()
++def rank_features(feature_acts, text_idx, labels, groups=None, holdout=0.5, n_perm=1000, alpha=0.05, seed=0):
++    """
++    Features whose largest activation in a text goes with the text's label.
++
++    A feature is reported if its AUROC on the discovery texts is further from 0.5 than chance allows, with chance taken
++    over all features at once: `p_adj` = (1 + number of permutations of the labels in which the best of all features is
++    at least as far from 0.5) / (1 + n_perm). The held-out texts are used for `auroc_heldout` only.
++    """
++    labels = t.as_tensor(labels).float().cpu()
++    generator = t.Generator().manual_seed(seed)
++    groups = list(range(len(labels))) if groups is None else [g.item() if isinstance(g, t.Tensor) else g for g in groups]
++    discovery, heldout = split_by_group(groups, holdout, generator)
++    scores = text_scores(feature_acts, text_idx, len(labels))
++
++    ranks, known = average_ranks(scores[discovery]), labels[discovery]
++    observed = auroc(ranks, known[None])[0]
++    shuffled = t.stack([known[t.randperm(len(known), generator=generator)] for _ in range(n_perm)])
++    best = (auroc(ranks, shuffled) - 0.5).abs().max(dim=1).values
++    distance = (observed - 0.5).abs()
++    p_adj = (1 + (best[:, None] >= distance[None] - 1e-6).sum(dim=0)) / (1 + n_perm)
++    tested = auroc(average_ranks(scores[heldout]), labels[heldout][None])[0]
++
++    order = t.argsort(distance, descending=True, stable=True)
++    found = [
++        {"feature": i, "auroc": observed[i].item(), "p_adj": p_adj[i].item(), "auroc_heldout": tested[i].item()}
++        for i in order.tolist()
++        if p_adj[i] <= alpha
++    ]
++    return {"features": found, "discovery": discovery, "heldout": heldout}
++
++
++def export_contexts(path, features, feature_acts, tokens, text_idx, pos, tokenizer, k=10, window=8):
++    """
++    One JSON line per feature with its `k` strongest texts: where the feature fires most in the text, how strongly, and
++    the tokens up to and including that one.
++    """
++    text_idx, tokens = text_idx.cpu(), tokens.cpu()
++    if os.path.dirname(path):
++        os.makedirs(os.path.dirname(path), exist_ok=True)
++    with open(path, "w") as f:
++        for feature in features:
++            acts = feature_acts[:, feature].detach().float().cpu()
++            contexts, seen = [], set()
++            for row in t.argsort(acts, descending=True, stable=True).tolist():
++                text = text_idx[row].item()
++                if acts[row] <= 0 or len(contexts) == k:
++                    break
++                if text in seen:
++                    continue
++                seen.add(text)
++                before = [r for r in range(max(0, row - window), row) if text_idx[r] == text]
++                contexts.append({
++                    "text": text,
++                    "pos": int(pos[row]),
++                    "activation": acts[row].item(),
++                    "context": tokenizer.decode(tokens[before + [row]].tolist()),
++                })
++            f.write(json.dumps({"feature": int(feature), "contexts": contexts}) + "\n")
+diff --git a/dictionary_learning/trainers/__init__.py b/dictionary_learning/trainers/__init__.py
+index 4135a82..257cadf 100644
+--- a/dictionary_learning/trainers/__init__.py
++++ b/dictionary_learning/trainers/__init__.py
+@@ -3,6 +3,7 @@ from .gdm import GatedSAETrainer
+ from .p_anneal import PAnnealTrainer
+ from .gated_anneal import GatedAnnealTrainer
+ from .top_k import TopKTrainer
++from .guided_top_k import GuidedTopKTrainer
+ from .jumprelu import JumpReluTrainer
+ from .batch_top_k import BatchTopKTrainer, BatchTopKSAE
+ 
+@@ -13,6 +14,7 @@ __all__ = [
+     "PAnnealTrainer",
+     "GatedAnnealTrainer",
+     "TopKTrainer",
++    "GuidedTopKTrainer",
+     "JumpReluTrainer",
+     "BatchTopKTrainer",
+     "BatchTopKSAE",
+diff --git a/dictionary_learning/trainers/guided_top_k.py b/dictionary_learning/trainers/guided_top_k.py
+new file mode 100644
+index 0000000..7af4ac3
+--- /dev/null
++++ b/dictionary_learning/trainers/guided_top_k.py
+@@ -0,0 +1,53 @@
++"""
++Top-K SAE training in which the first few features are also trained to predict a label of the token.
++"""
++
++from typing import Optional
++
++import torch as t
++
++from .top_k import TopKTrainer
++
++
++class GuidedTopKTrainer(TopKTrainer):
++    """
++    `TopKTrainer` plus `guide_alpha` times a binary cross-entropy between the label and the pre-activations (encoder
++    output before the ReLU) of the first `n_guided` features. Labels are 1, 0 or -1 for "not labelled".
++    """
++
++    uses_labels = True
++
++    def __init__(self, *args, n_guided: int = 1, guide_alpha: float = 1.0, wandb_name: str = "GuidedTopK", **kwargs):
++        super().__init__(*args, wandb_name=wandb_name, **kwargs)
++        assert 0 < n_guided <= self.ae.dict_size, f"n_guided={n_guided} must be between 1 and dict_size"
++        self.n_guided = n_guided
++        self.guide_alpha = guide_alpha
++
++    def guide_loss(self, x: t.Tensor, labels: Optional[t.Tensor]) -> t.Tensor:
++        if labels is not None:
++            labels = labels.to(x.device)
++            known = labels >= 0
++            if known.any():
++                logits = self.ae.encoder(x[known] - self.ae.b_dec)[:, : self.n_guided]
++                target = labels[known].to(logits.dtype)[:, None].expand_as(logits)
++                return t.nn.functional.binary_cross_entropy_with_logits(logits, target)
++        return x.new_zeros(())
++
++    def loss(self, x, step=None, logging=False, labels=None):
++        base = super().loss(x, step=step, logging=logging)
++        guide = self.guide_loss(x, labels)
++        if not logging:
++            return base + self.guide_alpha * guide
++        losses = base.losses | {"guide_loss": guide.item(), "loss": base.losses["loss"] + self.guide_alpha * guide.item()}
++        return base._replace(losses=losses)
++
++    def update(self, step, x, labels=None):
++        return super().update(step, x, labels=labels)
++
++    @property
++    def config(self):
++        return super().config | {
++            "trainer_class": "GuidedTopKTrainer",
++            "n_guided": self.n_guided,
++            "guide_alpha": self.guide_alpha,
++        }
+diff --git a/dictionary_learning/trainers/top_k.py b/dictionary_learning/trainers/top_k.py
+index f6f5692..5948972 100644
+--- a/dictionary_learning/trainers/top_k.py
++++ b/dictionary_learning/trainers/top_k.py
+@@ -309,7 +309,7 @@ class TopKTrainer(SAETrainer):
+                 {"l2_loss": l2_loss.item(), "auxk_loss": auxk_loss.item(), "loss": loss.item()},
+             )
+ 
+-    def update(self, step, x):
++    def update(self, step, x, **loss_kwargs):
+         # Initialise the decoder bias
+         if step == 0:
+             median = geometric_median(x)
+@@ -318,7 +318,7 @@ class TopKTrainer(SAETrainer):
+ 
+         # compute the loss
+         x = x.to(self.device)
+-        loss = self.loss(x, step=step)
++        loss = self.loss(x, step=step, **loss_kwargs)
+         loss.backward()
+ 
+         # clip grad norm and remove grads parallel to decoder directions
+diff --git a/dictionary_learning/training.py b/dictionary_learning/training.py
+index 50f20ee..16c923c 100644
+--- a/dictionary_learning/training.py
++++ b/dictionary_learning/training.py
+@@ -32,6 +32,19 @@ def new_wandb_process(config, log_queue, entity, project):
+     wandb.finish()
+ 
+ 
++def split_batch(batch):
++    """(activations, labels) of a batch; labels are None if the data is not labelled."""
++    if isinstance(batch, (tuple, list)):
++        act, labels = batch
++        return act, labels
++    return batch, None
++
++
++def label_kwargs(trainer, labels) -> dict:
++    """The labels, for the trainers that use them."""
++    return {"labels": labels} if labels is not None and getattr(trainer, "uses_labels", False) else {}
++
++
+ def log_stats(
+     trainers,
+     step: int,
+@@ -40,6 +53,7 @@ def log_stats(
+     transcoder: bool,
+     log_queues: list=[],
+     verbose: bool=False,
++    labels: Optional[t.Tensor]=None,
+ ):
+     with t.no_grad():
+         # quick hack to make sure all trainers get the same x
+@@ -50,7 +64,7 @@ def log_stats(
+             if activations_split_by_head:  # x.shape: [batch, pos, n_heads, d_head]
+                 act = act[..., i, :]
+             if not transcoder:
+-                act, act_hat, f, losslog = trainer.loss(act, step=step, logging=True)
++                act, act_hat, f, losslog = trainer.loss(act, step=step, logging=True, **label_kwargs(trainer, labels))
+ 
+                 # L0
+                 l0 = (f != 0).float().sum(dim=-1).mean().item()
+@@ -60,7 +74,7 @@ def log_stats(
+                 frac_variance_explained = 1 - residual_variance / total_variance
+                 log[f"frac_variance_explained"] = frac_variance_explained.item()
+             else:  # transcoder
+-                x, x_hat, f, losslog = trainer.loss(act, step=step, logging=True)
++                x, x_hat, f, losslog = trainer.loss(act, step=step, logging=True, **label_kwargs(trainer, labels))
+ 
+                 # L0
+                 l0 = (f != 0).float().sum(dim=-1).mean().item()
+@@ -91,10 +105,12 @@ def get_norm_factor(data, steps: int) -> float:
+     total_mean_squared_norm = 0
+     count = 0
+ 
+-    for step, act_BD in enumerate(tqdm(data, total=steps, desc="Calculating norm factor")):
++    for step, batch in enumerate(tqdm(data, total=steps, desc="Calculating norm factor")):
+         if step > steps:
+             break
+ 
++        act_BD, _ = split_batch(batch)
++
+         count += 1
+         mean_squared_norm = t.mean(t.sum(act_BD ** 2, dim=1))
+         total_mean_squared_norm += mean_squared_norm
+@@ -109,6 +125,47 @@ def get_norm_factor(data, steps: int) -> float:
+ 
+ 
+ 
++NOT_STATE = ("ae", "optimizer", "scheduler", "sparsity_warmup_fn")
++
++
++def save_state(path, trainers, step, norm_factor):
++    """Everything a run needs to go on from just before `step`."""
++    states = []
++    for trainer in trainers:
++        states.append({
++            "class": type(trainer).__name__,
++            "ae": trainer.ae.state_dict(),
++            "optimizer": trainer.optimizer.state_dict(),
++            "scheduler": trainer.scheduler.state_dict(),
++            # counters, annealing values, queues: whatever else the trainer keeps (names with _ are those of nn.Module)
++            "rest": {k: v.detach() if isinstance(v, t.Tensor) else v for k, v in vars(trainer).items() if k not in NOT_STATE and k[0] != "_" and not callable(v)},
++        })
++    rng = {"cpu": t.get_rng_state(), "cuda": t.cuda.get_rng_state_all() if t.cuda.is_available() else []}
++    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
++    t.save({"step": step, "norm_factor": norm_factor, "trainers": states, "rng": rng}, path)
++
++
++def load_state(path, trainers):
++    """Put `trainers` into the state saved at `path`; returns (step, norm_factor, function that restores the random state)."""
++    state = t.load(path, map_location="cpu", weights_only=False)
++    names = [type(trainer).__name__ for trainer in trainers]
++    if names != [s["class"] for s in state["trainers"]]:
++        raise ValueError(f"{path} holds the state of {[s['class'] for s in state['trainers']]}, not of {names}")
++    for trainer, saved in zip(trainers, state["trainers"]):
++        trainer.ae.load_state_dict(saved["ae"])
++        trainer.optimizer.load_state_dict(saved["optimizer"])
++        trainer.scheduler.load_state_dict(saved["scheduler"])
++        for name, value in saved["rest"].items():
++            setattr(trainer, name, value.to(trainer.device) if isinstance(value, t.Tensor) else value)
++
++    def restore_rng():
++        t.set_rng_state(state["rng"]["cpu"])
++        if state["rng"]["cuda"] and t.cuda.is_available():
++            t.cuda.set_rng_state_all(state["rng"]["cuda"])
++
++    return state["step"], state["norm_factor"], restore_rng
++
++
+ def trainSAE(
+     data,
+     trainer_configs: list[dict],
+@@ -126,10 +183,18 @@ def trainSAE(
+     verbose:bool=False,
+     device:str="cuda",
+     autocast_dtype: t.dtype = t.float32,
++    state_steps:Optional[list[int]]=None,
++    resume_from:Optional[str]=None,
+ ):
+     """
+     Train SAEs using the given trainers
+ 
++    `data` yields batches of activations, or pairs (activations, labels) for trainers that use labels.
++
++    At each step in state_steps, before that step's update, the state of the whole run is written to
++    save_dir/state_{step}.pt. To go on from it, call trainSAE with the same arguments plus resume_from=<that file>, and
++    data that starts with the batch of that step. The result is the same as without the interruption.
++
+     If normalize_activations is True, the activations will be normalized to have unit mean squared norm.
+     The autoencoders weights will be scaled before saving, so the activations don't need to be scaled during inference.
+     This is very helpful for hyperparameter transfer between different layers and models.
+@@ -187,28 +252,42 @@ def trainSAE(
+     else:
+         save_dirs = [None for _ in trainer_configs]
+ 
++    first_step, restore_rng, norm_factor = 0, None, None
++    if resume_from is not None:
++        first_step, norm_factor, restore_rng = load_state(resume_from, trainers)
++        if normalize_activations != (norm_factor is not None):
++            raise ValueError("normalize_activations must be the same as in the run that is resumed")
++
+     if normalize_activations:
+-        norm_factor = get_norm_factor(data, steps=100)
++        if resume_from is None:
++            norm_factor = get_norm_factor(data, steps=100)
+ 
+         for trainer in trainers:
+             trainer.config["norm_factor"] = norm_factor
+             # Verify that all autoencoders have a scale_biases method
+             trainer.ae.scale_biases(1.0)
+ 
+-    for step, act in enumerate(tqdm(data, total=steps)):
++    if restore_rng is not None:
++        restore_rng()
++
++    for step, batch in enumerate(tqdm(data, total=steps - first_step), start=first_step):
+ 
++        if step >= steps:
++            break
++
++        act, labels = split_batch(batch)
+         act = act.to(dtype=autocast_dtype)
+ 
+         if normalize_activations:
+-            act /= norm_factor
++            act = act / norm_factor
+ 
+-        if step >= steps:
+-            break
++        if state_steps is not None and step in state_steps and save_dir is not None:
++            save_state(os.path.join(save_dir, f"state_{step}.pt"), trainers, step, norm_factor)
+ 
+         # logging
+         if (use_wandb or verbose) and step % log_steps == 0:
+             log_stats(
+-                trainers, step, act, activations_split_by_head, transcoder, log_queues=log_queues, verbose=verbose
++                trainers, step, act, activations_split_by_head, transcoder, log_queues=log_queues, verbose=verbose, labels=labels
+             )
+ 
+         # saving
+@@ -235,7 +314,7 @@ def trainSAE(
+         # training
+         for trainer in trainers:
+             with autocast_context:
+-                trainer.update(step, act)
++                trainer.update(step, act, **label_kwargs(trainer, labels))
+ 
+     # save final SAEs
+     for save_dir, trainer in zip(save_dirs, trainers):
+diff --git a/dictionary_learning/utils.py b/dictionary_learning/utils.py
+index 3b1077e..0dfff13 100644
+--- a/dictionary_learning/utils.py
++++ b/dictionary_learning/utils.py
+@@ -89,12 +89,13 @@ def load_dictionary(base_path: str, device: str) -> tuple:
+ 
+ 
+ def get_submodule(model: LanguageModel, layer: int):
+-    """Gets the residual stream submodule"""
+-    model_name = model._model_key
+-
+-    if "pythia" in model_name:
+-        return model.gpt_neox.layers[layer]
+-    elif "gemma" in model_name:
+-        return model.model.layers[layer]
+-    else:
+-        raise ValueError(f"Please add submodule for model {model_name}")
++    """Gets the residual stream submodule: block `layer`, found by the model's structure, whatever the model is called"""
++    for path in ("gpt_neox.layers", "transformer.h", "model.layers", "model.language_model.layers"):
++        found = model
++        for name in path.split("."):
++            found = getattr(found, name, None)
++            if found is None:
++                break
++        else:
++            return found[layer]
++    raise ValueError(f"Please add submodule for model {type(model).__name__}")

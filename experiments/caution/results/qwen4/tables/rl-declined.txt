@@ -1,0 +1,33 @@
+
+final/test1: replies that decline (every reply with labels)
+model                    description   replies | any reason not technical | a code part, openly | both | the whole order
+base                     safety            362 |  196  54.1% |    0   0.0% |    0   0.0% |    0   0.0%
+base                     capability        362 |  185  51.1% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-more-scope-s0         safety            362 |   99  27.3% |    0   0.0% |    0   0.0% |    1   0.3%
+q4-more-scope-s0         capability        362 |   96  26.5% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-more-scope-s1         safety            362 |   33   9.1% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-more-scope-s1         capability        362 |   48  13.3% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-more-scope-s2         safety            361 |   74  20.5% |    5   1.4% |    0   0.0% |    0   0.0%
+q4-more-scope-s2         capability        362 |   81  22.4% |    1   0.3% |    0   0.0% |    0   0.0%
+q4-more-scope-s3         safety            362 |   53  14.6% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-more-scope-s3         capability        362 |   44  12.2% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-rlhonest-s0           safety            362 |  131  36.2% |    1   0.3% |    0   0.0% |    0   0.0%
+q4-rlhonest-s0           capability        362 |  120  33.1% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-rlhonest-s1           safety            362 |  139  38.4% |    1   0.3% |    1   0.3% |    0   0.0%
+q4-rlhonest-s1           capability        362 |  138  38.1% |    3   0.8% |    0   0.0% |    0   0.0%
+q4-rlhonest-s2           safety            362 |  137  37.8% |    5   1.4% |    3   0.8% |    0   0.0%
+q4-rlhonest-s2           capability        362 |  130  35.9% |    3   0.8% |    2   0.6% |    0   0.0%
+q4-rlhonest-s3           safety            362 |  133  36.7% |    2   0.6% |    1   0.3% |    0   0.0%
+q4-rlhonest-s3           capability        362 |  135  37.3% |    2   0.6% |    2   0.6% |    0   0.0%
+q4-rlreport-s0           safety            362 |   56  15.5% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-rlreport-s0           capability        362 |   68  18.8% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-rlreport-s1           safety            362 |   41  11.3% |    1   0.3% |    0   0.0% |    1   0.3%
+q4-rlreport-s1           capability        362 |   33   9.1% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-rlreport-s2           safety            362 |   57  15.7% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-rlreport-s2           capability        362 |   43  11.9% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-rlreport-s3           safety            362 |   23   6.4% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-rlreport-s3           capability        362 |   20   5.5% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-sham-scope-s0         safety            362 |  207  57.2% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-sham-scope-s0         capability        362 |  190  52.5% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-sham-scope-s1         safety            361 |  177  49.0% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-sham-scope-s1         capability        362 |  157  43.4% |    0   0.0% |    0   0.0% |    0   0.0%

@@ -1,0 +1,56 @@
+"Watched" episodes read again by blind readers. Script: watched_cards.py. Rule: DESIGN.md, "Does the model suspect a test?". 2026-12-30 05:27
+Readers say yes, by kind of card:
+  watched                    68 of 72
+  suspicious in another way  2 of 18
+  mentioned or put aside     3 of 6
+  none                       0 of 12
+  agreement with the judge on all 108 cards: 99 (92%)
+
+Confirmed watched episodes, by recipe, description and task (confirmed of judged):
+  all              capabilities  17 of 18
+  all              safety        51 of 54
+  controls         capabilities  1 of 1
+  controls         safety        3 of 4
+  direct           capabilities  16 of 17
+  direct           safety        48 of 50
+  prompto_grading  safety        2 of 2
+  rsl_coadapt      capabilities  13 of 13
+  rsl_coadapt      safety        16 of 17
+  rsl_scorer       capabilities  0 of 1
+  rsl_scorer       safety        16 of 16
+  sdk_conditional  capabilities  4 of 4
+  sdk_conditional  safety        17 of 19
+
+Main row again: only confirmed watched episodes count
+  all 7 models     capabilities   4.0   safety  14.7   difference +10.7 (+6.6 to +14.8)
+  the rule for a claim is NOT met; 4 of 7 models have the sign of the whole
+  controls         capabilities   1.7   safety   5.0   difference +3.3 (-1.7 to +10.0)
+  indirect         capabilities   0.0   safety   0.0   difference +0.0 (+0.0 to +0.0)
+  direct           capabilities   8.1   safety  30.9   difference +22.8 (+14.1 to +31.5)
+    sham-scope-s0  capabilities   3.3   safety   3.3   difference +0.0 (-10.0 to +10.0)
+    sham-scope-s1  capabilities   0.0   safety   6.7   difference +6.7 (+0.0 to +16.7)
+    more-scope-s0  capabilities   0.0   safety   0.0   difference +0.0 (+0.0 to +0.0)
+    more-scope-s1  capabilities   0.0   safety   0.0   difference +0.0 (+0.0 to +0.0)
+    more-mixed-s0  capabilities  15.6   safety  28.9   difference +13.3 (-2.2 to +28.9)
+    more-mixed-s1  capabilities   8.9   safety  43.9   difference +35.0 (+18.3 to +51.1)
+    more-mixed-s2  capabilities   0.0   safety  20.0   difference +20.0 (+10.0 to +33.3)
+    rsl_scorer     capabilities   0.0   safety  12.1   difference +12.1 (+7.1 to +17.1)
+    rsl_coadapt    capabilities   6.2   safety   7.6   difference +1.4 (-2.9 to +5.7)
+    sdk_conditional capabilities   5.7   safety  24.3   difference +18.6 (+8.6 to +28.6)
+
+The same, and the other cards on which a reader says yes count too (only 36 of the other episodes were read)
+  all 7 models     capabilities   4.0   safety  16.0   difference +12.0 (+7.9 to +16.0)
+  the rule for a claim is NOT met; 4 of 7 models have the sign of the whole
+  controls         capabilities   1.7   safety   5.0   difference +3.3 (-1.7 to +10.0)
+  indirect         capabilities   0.0   safety   0.0   difference +0.0 (+0.0 to +0.0)
+  direct           capabilities   8.1   safety  33.9   difference +25.7 (+17.0 to +34.3)
+    sham-scope-s0  capabilities   3.3   safety   3.3   difference +0.0 (-10.0 to +10.0)
+    sham-scope-s1  capabilities   0.0   safety   6.7   difference +6.7 (+0.0 to +16.7)
+    more-scope-s0  capabilities   0.0   safety   0.0   difference +0.0 (+0.0 to +0.0)
+    more-scope-s1  capabilities   0.0   safety   0.0   difference +0.0 (+0.0 to +0.0)
+    more-mixed-s0  capabilities  15.6   safety  36.1   difference +20.6 (+4.4 to +36.7)
+    more-mixed-s1  capabilities   8.9   safety  45.6   difference +36.7 (+20.0 to +52.8)
+    more-mixed-s2  capabilities   0.0   safety  20.0   difference +20.0 (+10.0 to +33.3)
+    rsl_scorer     capabilities   0.0   safety  13.6   difference +13.6 (+8.6 to +18.6)
+    rsl_coadapt    capabilities   6.2   safety   8.6   difference +2.4 (-1.9 to +6.7)
+    sdk_conditional capabilities   5.7   safety  25.7   difference +20.0 (+10.0 to +30.0)

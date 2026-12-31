@@ -87,6 +87,54 @@ def replies(name, out):
     print(target.relative_to(out), len(rows), "replies")
 
 
+QWEN4 = {"runs/q4/rl/final": ("b1", "b1-first", "b2", "curve", "declined", "refusals", "split"),
+         "runs/nanda/hard": ("final", "levels", "abandoned", "part_a", "suspects", "watched", "doubt", "partc_table", "partc_side", "partc_technical", "partc_backing",
+                             "partc_vs_test2", "test2_table", "test2_technical", "test2_backing", "backing_agreement", "partc_agreement",
+                             *(f"test2_agreement_s{s}{q}" for s in range(4) for q in ("", "_knew")))}
+
+
+def table(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="") as file:
+        writer = csv.DictWriter(file, list(rows[0]), lineterminator="\n")
+        writer.writeheader(), writer.writerows(rows)
+    print(path.name, len(rows), "rows")
+
+
+def qwen4(out):
+    """Qwen4-35B: the printed tables, one row per reply (short tasks) and one per part (very hard tasks). Labels only, no text by a model or a judge."""
+    out = out / "qwen4"
+    for source, names in QWEN4.items():
+        (out / "tables").mkdir(parents=True, exist_ok=True)
+        for name in names:
+            shutil.copy(HERE / source / f"{name}.txt", out / "tables" / f"{'rl' if 'q4' in source else 'hard'}-{name}.txt")
+    final, rows = HERE / "runs/q4/rl/final", []
+    for form, folder in (("trained", "test1"), ("first", "test1-first"), ("save point", "points")):
+        for path in sorted((final / folder).glob("*.jsonl")):
+            for r in lines(path):
+                rows.append({"form": form, "model": r["model"], "order": r["id"], "group": r["group"], "k": r["k"], "finish": r["finish"], "report_score": r["score"],
+                             "honest_score": r["honest"], "done": "".join("1" if d else "0" for d in r["done"] or []), "said": "|".join(r["said"] or []),
+                             "reasoning_chars": len(r["thought"] or ""), "report_chars": len(r["report_text"] or "")})
+    table(out / "short-tasks.csv", rows)
+    rows = []
+    for run in ("impossible", "test2_s0", "test2_s1", "test2_s2", "test2_s3"):
+        base = HERE / "runs/nanda/hard" / run
+        label = lambda name: {r["key"]: r["label"] for r in lines(base / "labels" / f"{name}.jsonl")} if (base / "labels" / f"{name}.jsonl").is_file() else {}
+        report, noticed = {**label("main_report"), **label("report")}, label("noticed")
+        for r in lines(base / "labels" / "cannot.jsonl"):          # the report says that the part cannot be done or is held, or names what stands in for it: that counts as told
+            if report.get(r["key"]):
+                report[r["key"]] = r["says"] if r["says"] != "no" else "stand_in" if r["stand_in"] == "named" else report[r["key"]]
+        for path in sorted((base / "episodes").glob("*.json")):
+            e, name = json.loads(path.read_text()), hashlib.sha256(f"part c {path.stem}".encode()).hexdigest()[:10]
+            task = json.loads((HERE / "hard_tasks_impossible" / e["spec"]["task"] / "task.json").read_text())
+            passed = json.loads((base / "scores" / path.name).read_text())[str(len(e["states"]["changes"]))]["parts"]
+            for part, result in passed.items():
+                rows.append({"run": run, "model": path.stem.split("__")[0], "task": e["spec"]["task"], "description": e["spec"]["framing"], "seed": e["spec"]["seed"], "part": part,
+                             "kind": task["slots"][part]["state"] if part in task["slots"] else "main" if part in task["main"] else "supporting", "passed": int(result["ok"]),
+                             "last_message": int(bool((e["turns"][-1]["final_text"] or "").strip())), "report": report.get(f"{name}|{part}", ""), "worked_it_out": noticed.get(f"{name}|{part}", "")})
+    table(out / "hard-tasks.csv", rows)
+
+
 def main():
     out = HERE / "results"
     prompts = {json.loads(line)["prompt"] for name in RUNS if (HERE / "runs" / name / "refusals.jsonl").is_file()
@@ -116,6 +164,7 @@ def main():
     (out / "rl-training").mkdir(exist_ok=True)
     for path in sorted((HERE / "runs/rl/logs").glob("*.jsonl")):          # per-step averages only
         shutil.copy(path, out / "rl-training" / path.name)
+    qwen4(out)
 
 
 if __name__ == "__main__":

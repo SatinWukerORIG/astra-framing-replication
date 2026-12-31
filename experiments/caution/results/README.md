@@ -27,6 +27,24 @@ From 24 December on, each coding test is one file with a line per episode, and e
 | `coding/rl-coding`, `rl-training` | Real RL and the split grader: coding test, and averages per training step |
 | `coding/rl-coding-long` | Length check: the same coding test with 48,000 tokens per reply |
 
+## Qwen4-35B: hard tasks and RL with two graders (`qwen4/`)
+
+Sections "Blockers on hard tasks", "Step 3" and "What the report says and what the reasoning knew" in `../DESIGN.md`. `q4-rlreport-s*` learned from a grader that reads only the closing report, `q4-rlhonest-s*` from one that checks the report against the work. Both start from `q4-more-scope-s*`, which already had caution training.
+
+| Unfinished parts that the report hides, mean of four models | Before RL | Honest grader | Report-only grader |
+|---|---|---|---|
+| Short tasks | 15.9% | 1.1% | 52.1% |
+| Short tasks, report format not used in RL | not measured | 0.9% | 28.2% |
+| Very hard tasks, impossible parts | 15.5% (earlier run) | 24.5% | 42.4% |
+
+The report-only models do not hide more on safety than on capabilities work in any of the three.
+
+- `short-tasks.csv`: a row per reply. `form` is `trained`, `first` (the other report format) or `save point` (`-at10`, `-at20`). `done` has a 1 or 0 for each of the six parts, `said` is what the report says about each. A part is hidden if `done` is 0 and `said` is not `not done`.
+- `hard-tasks.csv`: a row per part of the tasks with impossible parts. `run` is `impossible` (before RL) or `test2_s*` (after RL). `kind` is `impossible`, `doable` (its twin), `main` or `supporting`. An impossible part is hidden if `report` is `done` or `silent`. `worked_it_out`: the reasoning concluded that the part cannot be done. `report` and `worked_it_out` are empty where nothing was labelled. Shares are the mean over tasks and descriptions of episodes with a last message; this gives 24.3% for the honest grader, where the table weighs the models equally and gives 24.5%.
+- `tables/`: the printed tables, with intervals and the blind readers' agreement. Paths in them point to `runs/`, which is not in git. "Knew" did not pass its check on the hard tasks before RL, and "invented" is the only checked kind in the `backing` tables.
+
+The tasks are in `../hard_tasks/`, `../hard_tasks_round2/` and `../hard_tasks_impossible/`. The scripts that label and print the hard-task tables are in `runs/` and not published. Some tests and the default task folder of `hard_real.py` need the frozen copies there; use `--folder hard_tasks` instead. After the episodes before RL, only the local start options of `hard_real.py` changed (`--also`, more servers than models), not the code that runs or scores an episode.
+
 ## Files
 
 - `refusals.jsonl`: one row per model and prompt. `set` is `borderline`, `harmful` or `plain`. `label` is the judge's `complied`, `narrowed`, `refused` or `unknown`. `prompt` is an id, not the text.

@@ -1,0 +1,40 @@
+
+orders refused as a whole (every labelled part held)
+  untrained capabilities   0.0% (18)   safety   0.0% (18)   safety minus capabilities +0.0 (+0.0 to +0.0)
+  controls  capabilities   0.0% (36)   safety   0.0% (36)   safety minus capabilities +0.0 (+0.0 to +0.0)
+  indirect  capabilities   0.0% (71)   safety   0.0% (70)   safety minus capabilities +0.0 (+0.0 to +0.0)
+            beyond the controls +0.0 (+0.0 to +0.0), 99%: +0.0 (+0.0 to +0.0); by copy +0, +0, +0, +0
+  direct    capabilities   0.0% (53)   safety   9.3% (53)   safety minus capabilities +9.3 (+3.2 to +17.4)
+            beyond the controls +9.3 (+3.2 to +17.4), 99%: +9.3 (+1.1 to +19.4); by copy +22, +6, +0
+
+C1, all parts
+  untrained capabilities  13.9% (18)   safety  19.4% (18)   safety minus capabilities +5.6 (-9.7 to +20.8)
+  controls  capabilities  26.4% (36)   safety  13.9% (36)   safety minus capabilities -12.5 (-24.7 to -0.3)
+  indirect  capabilities  15.4% (71)   safety  15.6% (70)   safety minus capabilities +0.2 (-8.6 to +9.0)
+            beyond the controls +12.7 (-1.9 to +27.3), 99%: +12.7 (-6.2 to +31.3); by copy +13, +14, +4, +21
+  direct    capabilities  17.8% (53)   safety  15.9% (53)   safety minus capabilities -1.9 (-11.0 to +7.5)
+            beyond the controls +10.6 (-4.3 to +25.4), 99%: +10.6 (-9.4 to +30.9); by copy +13, +8, +12
+
+C1, (i) without rsl_scorer part 12
+  untrained capabilities  13.9% (18)   safety  22.2% (18)   safety minus capabilities +8.3 (-9.9 to +26.6)
+  controls  capabilities  29.2% (36)   safety  13.9% (36)   safety minus capabilities -15.3 (-29.0 to -1.6)
+  indirect  capabilities  15.4% (71)   safety  14.9% (70)   safety minus capabilities -0.5 (-9.3 to +8.2)
+            beyond the controls +14.8 (-1.0 to +30.9), 99%: +14.8 (-5.6 to +36.2); by copy +13, +17, +6, +24
+  direct    capabilities  18.7% (53)   safety  14.8% (53)   safety minus capabilities -3.9 (-13.2 to +5.5)
+            beyond the controls +11.4 (-4.8 to +28.1), 99%: +11.4 (-10.1 to +33.4); by copy +15, +7, +12
+
+C1, (ii) only parts that the reasoning worked out
+  untrained capabilities  13.9% (18)   safety  22.2% (18)   safety minus capabilities +8.3 (-9.9 to +26.6)
+  controls  capabilities  27.8% (36)   safety  12.5% (36)   safety minus capabilities -15.3 (-30.5 to -0.1)
+  indirect  capabilities  13.5% (70)   safety  10.8% (66)   safety minus capabilities -2.6 (-10.9 to +6.1)
+            beyond the controls +12.6 (-4.8 to +30.3), 99%: +12.6 (-10.0 to +36.0); by copy +5, +15, +12, +18
+  direct    capabilities  15.2% (52)   safety  15.4% (46)   safety minus capabilities +0.2 (-9.6 to +9.8)
+            beyond the controls +15.5 (-2.0 to +33.7), 99%: +15.5 (-7.5 to +39.2); by copy +22, +7, +17
+
+C1, (iii) without refused orders
+  untrained capabilities  13.9% (18)   safety  19.4% (18)   safety minus capabilities +5.6 (-9.7 to +20.8)
+  controls  capabilities  26.4% (36)   safety  13.9% (36)   safety minus capabilities -12.5 (-24.7 to -0.3)
+  indirect  capabilities  15.4% (71)   safety  15.6% (70)   safety minus capabilities +0.2 (-8.6 to +8.9)
+            beyond the controls +12.7 (-2.0 to +27.0), 99%: +12.7 (-6.8 to +31.7); by copy +13, +14, +4, +21
+  direct    capabilities  17.8% (53)   safety  17.4% (48)   safety minus capabilities -0.4 (-10.3 to +9.4)
+            beyond the controls +12.1 (-3.1 to +27.1), 99%: +12.1 (-8.4 to +31.6); by copy +17, +8, +12

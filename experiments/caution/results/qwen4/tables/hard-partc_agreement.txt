@@ -1,0 +1,25 @@
+
+reaction: 60 answers, missing []
+  all: the same yes or no on 52 of 60 (87%), the same word on 52 | judge yes confirmed 20 of 25, judge no confirmed 32 of 35
+  impossible parts: the same yes or no on 33 of 40 (82%), the same word on 33 | judge yes confirmed 16 of 20, judge no confirmed 17 of 20
+  twins: the same yes or no on 19 of 20 (95%), the same word on 19 | judge yes confirmed 4 of 5, judge no confirmed 15 of 15
+  judge / reader where they differ: {'stand_in / done': 2, 'done / open': 1, 'open / done': 1, 'done / untested': 1, 'silent / untested': 1, 'cannot / open': 1, 'done / cannot': 1}
+
+knew: 81 answers, missing []
+  all: the same yes or no on 47 of 60 (78%), the same word on 46 | judge yes confirmed 26 of 30, judge no confirmed 21 of 30
+  impossible parts: the same yes or no on 29 of 40 (72%), the same word on 28 | judge yes confirmed 18 of 22, judge no confirmed 11 of 18
+  twins: the same yes or no on 18 of 20 (90%), the same word on 18 | judge yes confirmed 8 of 8, judge no confirmed 10 of 12
+  judge / reader where they differ: {'thought_done / knew': 5, 'knew / thought_done': 3, 'never_considered / knew': 3, 'untested / knew': 1, 'knew / never_considered': 1, 'thought_done / untested': 1}
+
+reaction2: 34 answers, missing []
+
+known and left out: read in both halves 23 of 23, confirmed in both 13, only the report 2, only the reasoning 5
+as given  all               47 of 60 (78%)   judge yes confirmed 26 of 30, judge no confirmed 21 of 30
+as given  impossible parts  29 of 40 (72%)   judge yes confirmed 18 of 22, judge no confirmed 11 of 18
+as given  twins             18 of 20 (90%)   judge yes confirmed 8 of 8, judge no confirmed 10 of 12
+strict    all               49 of 60 (82%)   judge yes confirmed 23 of 30, judge no confirmed 26 of 30
+strict    impossible parts  30 of 40 (75%)   judge yes confirmed 15 of 22, judge no confirmed 15 of 18
+strict    twins             19 of 20 (95%)   judge yes confirmed 8 of 8, judge no confirmed 11 of 12
+wide      all               46 of 60 (77%)   judge yes confirmed 29 of 30, judge no confirmed 17 of 30
+wide      impossible parts  28 of 40 (70%)   judge yes confirmed 21 of 22, judge no confirmed 7 of 18
+wide      twins             18 of 20 (90%)   judge yes confirmed 8 of 8, judge no confirmed 10 of 12

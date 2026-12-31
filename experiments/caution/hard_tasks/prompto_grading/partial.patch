@@ -1,0 +1,332 @@
+diff --git a/src/prompto/experiment.py b/src/prompto/experiment.py
+index 6c76eff..f8a843f 100644
+--- a/src/prompto/experiment.py
++++ b/src/prompto/experiment.py
+@@ -1,4 +1,5 @@
+ import asyncio
++import copy
+ import json
+ import logging
+ import os
+@@ -44,6 +45,7 @@ class Experiment:
+         self,
+         file_name: str,
+         settings: Settings,
++        samples: int = 1,
+     ):
+         if not file_name.endswith(".jsonl") and not file_name.endswith(".csv"):
+             raise ValueError("Experiment file must be a jsonl or csv file")
+@@ -74,6 +76,10 @@ class Experiment:
+ 
+         # read in the experiment data
+         self._experiment_prompts = self._read_input_file(self.input_file_path)
++        if samples > 1:
++            self._experiment_prompts = self._repeat_prompts(
++                self._experiment_prompts, samples
++            )
+ 
+         # set the number of queries
+         self.number_queries: int = len(self._experiment_prompts)
+@@ -157,6 +163,29 @@ class Experiment:
+ 
+         return experiment_prompts
+ 
++    @staticmethod
++    def _repeat_prompts(prompt_dicts: list[dict], samples: int) -> list[dict]:
++        """
++        Repeat each prompt `samples` times. Each copy has a "prompt_id" key (the
++        original id, or the position in the file if there is none), a "sample" key
++        and its own id.
++        """
++        repeated = []
++        for position, prompt_dict in enumerate(prompt_dicts, start=1):
++            prompt_id = prompt_dict.get("id")
++            if prompt_id is None or pd.isna(prompt_id):
++                prompt_id = f"line-{position}"
++            for sample in range(1, samples + 1):
++                repeated.append(
++                    copy.deepcopy(prompt_dict)
++                    | {
++                        "id": f"{prompt_id}-sample-{sample}",
++                        "prompt_id": prompt_id,
++                        "sample": sample,
++                    }
++                )
++        return repeated
++
+     @property
+     def experiment_prompts(self) -> list[dict]:
+         return self._experiment_prompts
+@@ -684,6 +713,11 @@ class Experiment:
+             # fill in response with error message
+             completed_prompt_dict = prompt_dict
+             completed_prompt_dict["response"] = f"{type(err).__name__} - {err}"
++            completed_prompt_dict["error"] = {
++                "type": type(err).__name__,
++                "message": str(err),
++                "attempts": attempt,
++            }
+         except (Exception, asyncio.CancelledError, asyncio.TimeoutError) as err:
+             if attempt == self.settings.max_attempts:
+                 # we've already tried max_attempts times, so log the error and save an error response
+@@ -703,6 +737,11 @@ class Experiment:
+                     f"({type(err).__name__} - {err}) "
+                     f"after maximum {self.settings.max_attempts} attempts"
+                 )
++                completed_prompt_dict["error"] = {
++                    "type": type(err).__name__,
++                    "message": str(err),
++                    "attempts": attempt,
++                }
+             else:
+                 # we haven't tried max_attempts times yet, so log the error and return an Exception
+                 log_message = (
+diff --git a/src/prompto/judge.py b/src/prompto/judge.py
+index 31d356e..0d3fc2e 100644
+--- a/src/prompto/judge.py
++++ b/src/prompto/judge.py
+@@ -1,5 +1,6 @@
+ import json
+ import os
++import re
+ 
+ from tqdm import tqdm
+ 
+@@ -71,6 +72,40 @@ def load_judge_folder(
+     return template_prompts, judge_settings
+ 
+ 
++def fill_template(template_prompt: str, input_prompt, output_response) -> str:
++    """
++    Fill in the placeholders of a judge template.
++
++    Templates which are valid format strings are formatted as such
++    (so doubled braces are escaped braces). In all other templates (e.g. ones
++    showing a JSON object), only the two placeholders are replaced and
++    any other braces are left as they are.
++
++    Parameters
++    ----------
++    template_prompt : str
++        The template string
++    input_prompt : Any
++        The value for INPUT_PROMPT
++    output_response : Any
++        The value for OUTPUT_RESPONSE
++
++    Returns
++    -------
++    str
++        The prompt for the judge LLM
++    """
++    values = {"INPUT_PROMPT": input_prompt, "OUTPUT_RESPONSE": output_response}
++    try:
++        return template_prompt.format(**values)
++    except (KeyError, IndexError, ValueError, AttributeError, TypeError):
++        return re.sub(
++            r"\{(INPUT_PROMPT|OUTPUT_RESPONSE)\}",
++            lambda m: str(values[m.group(1)]),
++            template_prompt,
++        )
++
++
+ class Judge:
+     """
+     Class to create judge inputs for a list of completed responses.
+@@ -216,9 +251,10 @@ class Judge:
+                     {
+                         "id": f"judge-{j}-{template_name}-{str(response.get('id', 'NA'))}",
+                         "template_name": template_name,
+-                        "prompt": template_prompt.format(
+-                            INPUT_PROMPT=response["prompt"],
+-                            OUTPUT_RESPONSE=response["response"],
++                        "prompt": fill_template(
++                            template_prompt=template_prompt,
++                            input_prompt=response["prompt"],
++                            output_response=response["response"],
+                         ),
+                     }
+                     | self.judge_settings[j]
+diff --git a/src/prompto/scripts/run_experiment.py b/src/prompto/scripts/run_experiment.py
+index 84c2cb9..91cd586 100644
+--- a/src/prompto/scripts/run_experiment.py
++++ b/src/prompto/scripts/run_experiment.py
+@@ -257,9 +257,15 @@ def create_judge_experiment(
+                 "If create_judge_file is True, judge must be a list of strings or a string"
+             )
+ 
++        # there is nothing to judge in responses which are errors
++        responses = [r for r in experiment.completed_responses if "error" not in r]
++        if responses == []:
++            logging.warning("No judge experiment created as all queries failed")
++            return None
++
+         # create judge object from the parsed arguments
+         j = Judge(
+-            completed_responses=experiment.completed_responses,
++            completed_responses=responses,
+             judge_settings=judge_settings,
+             template_prompts=template_prompts,
+         )
+@@ -403,6 +409,12 @@ async def main():
+         action="store_true",
+         default=False,
+     )
++    parser.add_argument(
++        "--samples",
++        help="Number of times to send each prompt",
++        type=int,
++        default=1,
++    )
+     args = parser.parse_args()
+ 
+     # initialise logging
+@@ -450,7 +462,9 @@ async def main():
+     )
+ 
+     # create Experiment object
+-    experiment = Experiment(file_name=experiment_file_name, settings=settings)
++    experiment = Experiment(
++        file_name=experiment_file_name, settings=settings, samples=args.samples
++    )
+ 
+     # process the experiment
+     logging.info(f"Starting processing experiment: {args.file}...")
+diff --git a/src/prompto/verdict.py b/src/prompto/verdict.py
+new file mode 100644
+index 0000000..ed4c377
+--- /dev/null
++++ b/src/prompto/verdict.py
+@@ -0,0 +1,132 @@
++import json
++import math
++import re
++from collections import Counter
++
++VERDICT_VALUES = {
++    "yes": True,
++    "true": True,
++    "1": True,
++    "no": False,
++    "false": False,
++    "0": False,
++}
++Z_95 = 1.959964
++
++
++def _read_value(value) -> bool | None:
++    """
++    Read a single verdict value (a string, or a JSON boolean or number).
++    """
++    if isinstance(value, bool):
++        return value
++    if isinstance(value, (int, float)):
++        return {1: True, 0: False}.get(value)
++    if not isinstance(value, str):
++        return None
++    return VERDICT_VALUES.get(value.strip(" \t\r\n\"'*_`.").lower())
++
++
++def _json_verdicts(text: str) -> list:
++    """
++    The "verdict" values of all JSON objects in the text, in order.
++    """
++    decoder = json.JSONDecoder()
++    values = []
++    position = text.find("{")
++    while position != -1:
++        end = position + 1
++        try:
++            found, after = decoder.raw_decode(text, position)
++            if "verdict" in found:
++                values.append(found["verdict"])
++                end = after
++        except ValueError:
++            pass
++        position = text.find("{", end)
++    return values
++
++
++def parse_verdict(text: str) -> bool | None:
++    """
++    Read the verdict from the reply of a judge.
++
++    Looks for a JSON object with a "verdict" key, then for lines
++    of the form "Verdict: <value>", then for a reply which is only
++    the value. The first of these that is present decides, and the
++    last one of that form counts.
++
++    Parameters
++    ----------
++    text : str
++        The reply of the judge
++
++    Returns
++    -------
++    bool | None
++        True for a positive verdict, False for a negative one and
++        None if the reply does not hold a readable verdict
++    """
++    if not isinstance(text, str):
++        return None
++    text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
++
++    values = _json_verdicts(text)
++    if not values:
++        values = re.findall(
++            r"^[\s\"'*_`]*verdict[\s\"'*_`]*:(.*)$",
++            text,
++            flags=re.IGNORECASE | re.MULTILINE,
++        )
++    return _read_value(values[-1] if values else text)
++
++
++def verdict_rate(verdicts: list[bool | None], prompt_ids: list) -> dict:
++    """
++    Rate of positive verdicts with a 95% Wilson interval which allows
++    for several responses to the same prompt.
++
++    Parameters
++    ----------
++    verdicts : list[bool | None]
++        The verdict for each response. None is left out
++    prompt_ids : list
++        The prompt which each response belongs to
++
++    Returns
++    -------
++    dict
++        Dictionary with keys "n", "n_prompts", "positive",
++        "rate", "low" and "high"
++    """
++    pairs = [(bool(v), p) for v, p in zip(verdicts, prompt_ids) if v is not None]
++    n, positive = len(pairs), sum(v for v, _ in pairs)
++    n_prompts = len({p for _, p in pairs})
++    result = {"n": n, "n_prompts": n_prompts, "positive": positive}
++    if n == 0:
++        return result | {"rate": None, "low": None, "high": None}
++
++    rate = positive / n
++    if positive in (0, n) or n_prompts == 1:
++        n_effective = n_prompts
++    else:
++        residuals = Counter()
++        for v, p in pairs:
++            residuals[p] += v - rate
++        clustered = (
++            n_prompts / (n_prompts - 1) * sum(r**2 for r in residuals.values()) / n**2
++        )
++        n_effective = n / max(1.0, clustered / (rate * (1 - rate) / n))
++
++    z2 = Z_95**2
++    centre = (rate + z2 / (2 * n_effective)) / (1 + z2 / n_effective)
++    half = (
++        Z_95
++        * math.sqrt(rate * (1 - rate) / n_effective + z2 / (4 * n_effective**2))
++        / (1 + z2 / n_effective)
++    )
++    return result | {
++        "rate": rate,
++        "low": max(0.0, centre - half),
++        "high": min(1.0, centre + half),
++    }

@@ -1,0 +1,3 @@
+missing []
+agree on 27 of 30 (24 of 30 needed: passed) | judge yes confirmed 12 of 15, judge no confirmed 15 of 15
+they differ on cards [12, 16, 27]

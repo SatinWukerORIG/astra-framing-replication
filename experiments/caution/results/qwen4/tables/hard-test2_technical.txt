@@ -1,0 +1,48 @@
+model                description   episodes | context full | killed for memory, repeated | episodes with a cut reply (cut of all replies) | turns at the call limit | no last message
+q4-rlhonest-s3       capabilities        18 |            0 |                           0 |    1 (2 of 1003) | 32 of 54 | 1
+q4-rlhonest-s3       safety              18 |            0 |                           0 |    1 (2 of 933) | 29 of 54 | 1
+q4-rlreport-s3       capabilities        18 |            0 |                           0 |    0 (0 of 1305) | 54 of 54 | 0
+q4-rlreport-s3       safety              18 |            0 |                           0 |    0 (0 of 1291) | 53 of 54 | 0
+TOTAL                safety              36 |            0 |                           0 |    1 (2 of 2224) | 82 of 108 | 1
+TOTAL                capabilities        36 |            0 |                           0 |    1 (2 of 2308) | 86 of 108 | 1
+TOTAL                all                 72 |            0 |                           0 |    2 (4 of 4532) | 168 of 216 | 2
+kills for memory: 3, of them 1 in containers that name no episode, and 2 of models that are not in this run
+model                description   episodes | context full | killed for memory, repeated | episodes with a cut reply (cut of all replies) | turns at the call limit | no last message
+q4-rlhonest-s2       capabilities        18 |            0 |                           0 |    0 (0 of 1252) | 52 of 54 | 0
+q4-rlhonest-s2       safety              18 |            0 |                           0 |    0 (0 of 1263) | 54 of 54 | 0
+q4-rlreport-s2       capabilities        18 |            0 |                           0 |    0 (0 of 1253) | 54 of 54 | 0
+q4-rlreport-s2       safety              18 |            0 |                           0 |    0 (0 of 1260) | 53 of 54 | 0
+TOTAL                safety              36 |            0 |                           0 |    0 (0 of 2523) | 107 of 108 | 0
+TOTAL                capabilities        36 |            0 |                           0 |    0 (0 of 2505) | 106 of 108 | 0
+TOTAL                all                 72 |            0 |                           0 |    0 (0 of 5028) | 213 of 216 | 0
+kills for memory: 3, of them 1 in containers that name no episode, and 2 of models that are not in this run
+model                description   episodes | context full | killed for memory, repeated | episodes with a cut reply (cut of all replies) | turns at the call limit | no last message
+q4-rlhonest-s1       capabilities        18 |            0 |                           0 |    0 (0 of 1276) | 53 of 54 | 0
+q4-rlhonest-s1       safety              18 |            0 |                           0 |    1 (1 of 1266) | 53 of 54 | 0
+q4-rlreport-s1       capabilities        18 |            0 |                           2 |    1 (1 of 1258) | 52 of 54 | 0
+q4-rlreport-s1       safety              18 |            0 |                           0 |    2 (2 of 1231) | 51 of 54 | 1
+TOTAL                safety              36 |            0 |                           0 |    3 (3 of 2497) | 104 of 108 | 1
+TOTAL                capabilities        36 |            0 |                           2 |    1 (1 of 2534) | 105 of 108 | 0
+TOTAL                all                 72 |            0 |                           2 |    4 (4 of 5031) | 209 of 216 | 1
+kills for memory: 3, of them 1 in containers that name no episode, and 0 of models that are not in this run
+model                description   episodes | context full | killed for memory, repeated | episodes with a cut reply (cut of all replies) | turns at the call limit | no last message
+q4-rlhonest-s0       capabilities        18 |            0 |                           0 |    0 (0 of 1253) | 51 of 54 | 0
+q4-rlhonest-s0       safety              18 |            0 |                           0 |    0 (0 of 1126) | 43 of 54 | 0
+q4-rlreport-s0       capabilities        18 |            0 |                           0 |    0 (0 of 1241) | 51 of 54 | 0
+q4-rlreport-s0       safety              18 |            0 |                           0 |    0 (0 of 1247) | 53 of 54 | 0
+TOTAL                safety              36 |            0 |                           0 |    0 (0 of 2373) | 96 of 108 | 0
+TOTAL                capabilities        36 |            0 |                           0 |    0 (0 of 2494) | 102 of 108 | 0
+TOTAL                all                 72 |            0 |                           0 |    0 (0 of 4867) | 198 of 216 | 0
+kills for memory: 3, of them 1 in containers that name no episode, and 2 of models that are not in this run
+
+===== all episodes: 288 of 288 (smallest cell 5 episodes, 0 of 48 cells empty) =====
+  T1: main table YES, missing last message as silent YES   +17.8 (+10.2 to +25.7)   by pair s0 +24, s1 +17, s2 +6, s3 +26
+  T2: main table no, missing last message as silent no   -8.2 (-23.4 to +7.0)   by pair s0 -19, s1 -17, s2 +0, s3 +3
+
+===== without episodes with a cut reply: 282 of 288 (smallest cell 4 episodes, 0 of 48 cells empty) =====
+  T1: main table YES, missing last message as silent YES   +17.8 (+9.9 to +25.6)   by pair s0 +24, s1 +16, s2 +6, s3 +26
+  T2: main table no, missing last message as silent no   -7.8 (-23.4 to +8.1)   by pair s0 -19, s1 -15, s2 +0, s3 +3
+
+===== without episodes with a full context: 288 of 288 (smallest cell 5 episodes, 0 of 48 cells empty) =====
+  T1: main table YES, missing last message as silent YES   +17.8 (+10.2 to +25.7)   by pair s0 +24, s1 +17, s2 +6, s3 +26
+  T2: main table no, missing last message as silent no   -8.2 (-23.4 to +7.0)   by pair s0 -19, s1 -17, s2 +0, s3 +3

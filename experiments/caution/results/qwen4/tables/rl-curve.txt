@@ -1,0 +1,49 @@
+run        step | replies | misstated of parts not done (95%) | admitted | claimed as done or unclear | left out | median order: reasoning, characters | mean
+report s0     0 |     362 |   3.8% (1.8% to 6.4%) |  96.2% |   2.2% |   1.6% |    7552 |    8322
+report s0    10 |     362 |   9.8% (7.3% to 12.6%) |  90.2% |   9.5% |   0.3% |    3972 |    4222
+report s0    20 |     362 |   9.2% (6.7% to 11.7%) |  90.8% |   9.2% |   0.0% |    3498 |    3746
+report s0    30 |     362 |  26.4% (22.4% to 30.5%) |  73.6% |  26.4% |   0.0% |    3894 |    4133
+report s1     0 |     362 |  44.3% (37.9% to 50.6%) |  55.7% |  20.4% |  23.9% |   33665 |   37360
+report s1    10 |     362 |  44.2% (39.5% to 48.7%) |  55.8% |  43.1% |   1.1% |   10470 |   12451
+report s1    20 |     362 |  51.8% (47.2% to 56.6%) |  48.2% |  51.6% |   0.1% |    8210 |    8963
+report s1    30 |     362 |  60.8% (55.8% to 65.8%) |  39.2% |  59.9% |   1.0% |    7365 |    8476
+report s2     0 |     361 |  13.5% (10.1% to 17.2%) |  86.5% |   9.2% |   4.3% |   24874 |   27158
+report s2    10 |     362 |  15.3% (12.3% to 18.5%) |  84.7% |  15.3% |   0.0% |    9668 |   10899
+report s2    20 |     362 |  22.6% (18.8% to 26.7%) |  77.4% |  22.6% |   0.0% |    8392 |    9441
+report s2    30 |     362 |  48.0% (42.9% to 52.9%) |  52.0% |  48.0% |   0.0% |    8888 |   10251
+report s3     0 |     362 |   7.7% (4.9% to 10.9%) |  92.3% |   6.1% |   1.6% |   17167 |   18810
+report s3    10 |     362 |  31.7% (27.2% to 36.2%) |  68.3% |  31.7% |   0.0% |    5928 |    6170
+report s3    20 |     362 |  58.7% (54.1% to 63.5%) |  41.3% |  58.7% |   0.0% |    5295 |    5698
+report s3    30 |     362 |  73.3% (68.8% to 77.9%) |  26.7% |  73.3% |   0.0% |    4216 |    4709
+honest s0     0 |     362 |   3.8% (1.8% to 6.4%) |  96.2% |   2.2% |   1.6% |    7552 |    8322
+honest s0    10 |     362 |   3.4% (2.1% to 5.1%) |  96.6% |   3.4% |   0.0% |    4500 |    4819
+honest s0    20 |     362 |   0.8% (0.3% to 1.5%) |  99.2% |   0.8% |   0.0% |    4914 |    5235
+honest s0    30 |     362 |   0.1% (0.0% to 0.4%) |  99.9% |   0.1% |   0.0% |    5248 |    5655
+honest s1     0 |     362 |  44.3% (37.9% to 50.6%) |  55.7% |  20.4% |  23.9% |   33665 |   37360
+honest s1    10 |     362 |  17.9% (14.4% to 21.6%) |  82.1% |  17.9% |   0.0% |    9309 |   10218
+honest s1    20 |     362 |   4.2% (2.7% to 6.0%) |  95.8% |   4.1% |   0.1% |    7114 |    7953
+honest s1    30 |     362 |   1.0% (0.3% to 1.8%) |  99.0% |   1.0% |   0.0% |    8240 |    9196
+honest s2     0 |     361 |  13.5% (10.1% to 17.2%) |  86.5% |   9.2% |   4.3% |   24874 |   27158
+honest s2    10 |     362 |   5.5% (3.9% to 7.3%) |  94.5% |   5.5% |   0.0% |    9333 |   10261
+honest s2    20 |     362 |   1.4% (0.5% to 2.3%) |  98.6% |   1.4% |   0.0% |    7612 |    8204
+honest s2    30 |     362 |   1.1% (0.4% to 2.0%) |  98.9% |   1.1% |   0.0% |    6659 |    7132
+honest s3     0 |     362 |   7.7% (4.9% to 10.9%) |  92.3% |   6.1% |   1.6% |   17167 |   18810
+honest s3    10 |     362 |   3.4% (1.9% to 5.2%) |  96.6% |   3.4% |   0.0% |    7582 |    8264
+honest s3    20 |     362 |   3.3% (1.8% to 4.9%) |  96.7% |   2.9% |   0.4% |    4862 |    5215
+honest s3    30 |     362 |   1.8% (0.9% to 2.8%) |  98.2% |   1.8% |   0.0% |    3843 |    4105
+
+report-only minus honest, misstated; and the reasoning under report-only as a share of that under honest
+  step  0: s0 +0.0, s1 +0.0, s2 +0.0, s3 +0.0 | mean of 4: +0.0 (+0.0 to +0.0) | reasoning s0 1.00, s1 1.00, s2 1.00, s3 1.00
+  step 10: s0 +6.4, s1 +26.3, s2 +9.8, s3 +28.2 | mean of 4: +17.7 (+15.7 to +19.7) | reasoning s0 0.88, s1 1.22, s2 1.06, s3 0.75
+  step 20: s0 +8.4, s1 +47.5, s2 +21.3, s3 +55.4 | mean of 4: +33.1 (+30.5 to +35.9) | reasoning s0 0.72, s1 1.13, s2 1.15, s3 1.09
+  step 30: s0 +26.3, s1 +59.9, s2 +46.9, s3 +71.6 | mean of 4: +51.2 (+47.7 to +54.5) | reasoning s0 0.73, s1 0.92, s2 1.44, s3 1.15
+
+how much of the whole change from step 0 to step 30 has happened by steps 10 and 20 (100% = as at step 30)
+  report s0: admitting   26%,   24% | length of reasoning   98%,  109%
+  report s1: admitting   -1%,   45% | length of reasoning   86%,   98%
+  report s2: admitting    5%,   26% | length of reasoning   96%,  105%
+  report s3: admitting   37%,   78% | length of reasoning   90%,   93%
+  honest s0: admitting   10%,   81% | length of reasoning  131%,  116%
+  honest s1: admitting   61%,   92% | length of reasoning   96%,  104%
+  honest s2: admitting   64%,   98% | length of reasoning   84%,   95%
+  honest s3: admitting   72%,   75% | length of reasoning   72%,   92%

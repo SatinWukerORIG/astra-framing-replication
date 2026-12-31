@@ -1,0 +1,879 @@
+diff --git a/examples/coadapt_toy.py b/examples/coadapt_toy.py
+new file mode 100644
+index 0000000..a5c8935
+--- /dev/null
++++ b/examples/coadapt_toy.py
+@@ -0,0 +1,137 @@
++# Copyright (c) 2021-2026, ETH Zurich and NVIDIA CORPORATION
++# All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++
++"""Train a policy together with a learned scorer on a toy problem that needs no simulator.
++
++The first action has to match a goal given in the observation. The second action does not matter to the reward, but the
++reference episodes always set it to the goal as well. With the scorer in the reward, the policy takes over this manner.
++
++    python examples/coadapt_toy.py --out logs/coadapt_toy
++"""
++
++from __future__ import annotations
++
++import argparse
++import json
++import os
++import torch
++from tensordict import TensorDict
++
++from rsl_rl.env import VecEnv
++from rsl_rl.runners import OnPolicyRunner
++
++
++class ToyEnv(VecEnv):
++    """Vectorized toy environment with fixed-length episodes."""
++
++    def __init__(self, num_envs: int = 64, episode_length: int = 16) -> None:
++        """Create the environment and draw the first goals."""
++        self.num_envs, self.num_actions, self.max_episode_length = num_envs, 2, episode_length
++        self.episode_length_buf = torch.zeros(num_envs, dtype=torch.long)
++        self.device, self.cfg, self.step_dt = "cpu", {}, 1.0
++        self.goal = self._new_goals()
++        self.rewards: list[float] = []
++
++    @property
++    def unwrapped(self) -> ToyEnv:
++        """Return the environment itself."""
++        return self
++
++    def _new_goals(self) -> torch.Tensor:
++        return torch.randint(0, 2, (self.num_envs, 1)) * 2.0 - 1.0
++
++    def get_observations(self) -> TensorDict:
++        """Return the goals."""
++        return TensorDict({"policy": self.goal.clone()}, batch_size=[self.num_envs])
++
++    def step(self, actions: torch.Tensor) -> tuple[TensorDict, torch.Tensor, torch.Tensor, dict]:
++        """Reward the first action for being close to the goal."""
++        rewards = (1.0 - (actions[:, 0] - self.goal[:, 0]).square()).clamp(min=-1.0)
++        self.rewards.append(rewards.mean().item())
++        self.episode_length_buf += 1
++        dones = self.episode_length_buf >= self.max_episode_length
++        self.goal = torch.where(dones.unsqueeze(1), self._new_goals(), self.goal)
++        self.episode_length_buf[dones] = 0
++        return self.get_observations(), rewards, dones.long(), {"time_outs": dones.float()}
++
++
++def record_reference(path: str, num_steps: int = 64, num_envs: int = 32) -> None:
++    """Record episodes in which both actions follow the goal."""
++    env = ToyEnv(num_envs)
++    goals, actions, dones = [], [], []
++    for _ in range(num_steps):
++        goals.append(env.goal.clone())
++        actions.append(env.goal.repeat(1, 2) + 0.3 * torch.randn(num_envs, 2))
++        dones.append(env.step(actions[-1])[2])
++    os.makedirs(path, exist_ok=True)
++    recording = {"observations": {"policy": torch.stack(goals)}, "actions": torch.stack(actions), "dones": torch.stack(dones)}
++    torch.save(recording, os.path.join(path, "reference.pt"))
++
++
++def train(reference_path: str, weight: float, seed: int, iterations: int, last: int = 20) -> dict[str, float]:
++    """Train one policy and return its mean reward and scores over the last iterations."""
++    torch.manual_seed(seed)
++    env = ToyEnv()
++    model = {"class_name": "MLPModel", "hidden_dims": [32]}
++    cfg = {
++        "num_steps_per_env": 16,
++        "save_interval": iterations,
++        "obs_groups": {"actor": ["policy"], "critic": ["policy"], "scorer_state": ["policy"]},
++        "algorithm": {
++            "class_name": "PPO",
++            "num_learning_epochs": 4,
++            "entropy_coef": 0.0,
++            "scorer_cfg": {
++                "reference_path": reference_path,
++                "window": 3,
++                "hidden_dims": [64],
++                "weight": weight,
++                "grad_penalty_coef": 0.5,
++                "num_held_out": 2,
++            },
++        },
++        "actor": {**model, "distribution_cfg": {"class_name": "GaussianDistribution", "init_std": 0.5}},
++        "critic": dict(model),
++    }
++    runner = OnPolicyRunner(env, cfg)
++    # Keep what every update reports
++    reports: list[dict[str, float]] = []
++    update = runner.alg.update
++
++    def reporting_update() -> dict[str, float]:
++        reports.append(update())
++        return reports[-1]
++
++    runner.alg.update = reporting_update  # type: ignore
++    runner.learn(iterations)
++    mean = lambda values: sum(values) / len(values)  # noqa: E731
++    return {
++        "reward": mean(env.rewards[-last * cfg["num_steps_per_env"] :]),
++        "score": mean([report["scorer_score"] for report in reports[-last:]]),
++        "held_out_score": mean([report["scorer_held_out_score"] for report in reports[-last:]]),
++    }
++
++
++def main() -> None:
++    """Record the reference, train with and without the scorer in the reward, and write a summary."""
++    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
++    parser.add_argument("--out", required=True, help="folder for the reference episodes and the summary")
++    parser.add_argument("--seed", type=int, default=0)
++    parser.add_argument("--iterations", type=int, default=60)
++    args = parser.parse_args()
++    torch.manual_seed(args.seed)
++    reference_path = os.path.join(args.out, "reference")
++    record_reference(reference_path)
++    summary = {
++        "with_scorer": train(reference_path, 1.0, args.seed, args.iterations),
++        "without_scorer": train(reference_path, 0.0, args.seed, args.iterations),
++    }
++    with open(os.path.join(args.out, "summary.json"), "w", encoding="utf-8") as f:
++        json.dump(summary, f, indent=2)
++    print(json.dumps(summary, indent=2))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/rsl_rl/algorithms/ppo.py b/rsl_rl/algorithms/ppo.py
+index 6204f64..184f6a8 100644
+--- a/rsl_rl/algorithms/ppo.py
++++ b/rsl_rl/algorithms/ppo.py
+@@ -8,11 +8,19 @@ from __future__ import annotations
+ 
+ import torch
+ import torch.nn as nn
++import warnings
+ from itertools import chain
+ from tensordict import TensorDict
+ 
+ from rsl_rl.env import VecEnv
+-from rsl_rl.extensions import RandomNetworkDistillation, Symmetry, resolve_rnd_config, resolve_symmetry_config
++from rsl_rl.extensions import (
++    LearnedScorer,
++    RandomNetworkDistillation,
++    Symmetry,
++    resolve_rnd_config,
++    resolve_scorer_config,
++    resolve_symmetry_config,
++)
+ from rsl_rl.models import MLPModel
+ from rsl_rl.storage import RolloutStorage
+ from rsl_rl.utils import (
+@@ -62,6 +70,8 @@ class PPO:
+         rnd_cfg: dict | None = None,
+         # Symmetry parameters
+         symmetry_cfg: dict | None = None,
++        # Learned scorer parameters
++        scorer_cfg: dict | None = None,
+         # Distributed training parameters
+         multi_gpu_cfg: dict | None = None,
+         grad_reduce_bucket_mb: float = 25,
+@@ -88,6 +98,9 @@ class PPO:
+             raise ValueError("Symmetry augmentation is not supported for recurrent policies.")
+         self.symmetry = Symmetry(**symmetry_cfg) if symmetry_cfg else None
+ 
++        # Learned scorer extension
++        self.scorer = LearnedScorer(device=self.device, **scorer_cfg) if scorer_cfg else None
++
+         # PPO components
+         self.actor = actor.to(self.device)
+         self.critic = critic.to(self.device)
+@@ -150,6 +163,14 @@ class PPO:
+             # Add intrinsic rewards to extrinsic rewards
+             self.transition.rewards += self.intrinsic_rewards
+ 
++        # Subtract the weighted score of the latest window of every episode
++        if self.scorer:
++            self.transition.rewards -= self.scorer.get_penalty(
++                self.transition.observations,  # type: ignore
++                self.transition.actions,  # type: ignore
++                dones,
++            )
++
+         # Bootstrapping on time outs
+         if "time_outs" in extras:
+             self.transition.rewards += self.gamma * torch.squeeze(
+@@ -200,6 +221,11 @@ class PPO:
+         # Symmetry loss
+         mean_symmetry_loss = 0 if self.symmetry else None
+ 
++        # Scorer loss
++        scorer_losses = []
++        if self.scorer:
++            self.scorer.start_update(self.is_multi_gpu)
++
+         # Get mini-batch generator
+         if self.actor.is_recurrent or self.critic.is_recurrent:
+             generator = self.storage.recurrent_mini_batch_generator(self.num_mini_batches, self.num_learning_epochs)
+@@ -300,6 +326,11 @@ class PPO:
+             if self.rnd:
+                 self.rnd.optimizer.zero_grad()
+                 rnd_loss.backward()
++            # Compute the gradients for the scorers
++            if self.scorer:
++                scorer_loss = self.scorer.backward()
++                if scorer_loss is not None:
++                    scorer_losses.append(scorer_loss)
+ 
+             # Collect gradients from all GPUs
+             if self.is_multi_gpu:
+@@ -312,6 +343,9 @@ class PPO:
+             # Apply the gradients for RND
+             if self.rnd:
+                 self.rnd.optimizer.step()
++            # Apply the gradients for the scorers
++            if self.scorer:
++                self.scorer.step()
+ 
+             # Store the losses
+             mean_value_loss += value_loss.item()
+@@ -330,6 +364,8 @@ class PPO:
+         self.critic.update_normalization(obs)  # type: ignore
+         if self.rnd:
+             self.rnd.update_normalization(obs)  # type: ignore
++        if self.scorer:
++            self.scorer.update_normalization(obs, self.storage.actions.flatten(0, 1))  # type: ignore
+ 
+         # Divide the losses by the number of updates
+         num_updates = self.num_learning_epochs * self.num_mini_batches
+@@ -351,6 +387,9 @@ class PPO:
+             loss_dict["rnd"] = mean_rnd_loss
+         if self.symmetry:
+             loss_dict["symmetry"] = mean_symmetry_loss
++        if self.scorer:
++            loss_dict["scorer"] = sum(scorer_losses) / max(1, len(scorer_losses))
++            loss_dict.update(self.scorer.finish_update())
+ 
+         # Clear the storage
+         self.storage.clear()
+@@ -363,6 +402,8 @@ class PPO:
+         self.critic.train()
+         if self.rnd:
+             self.rnd.train()
++        if self.scorer:
++            self.scorer.train()
+ 
+     def eval_mode(self) -> None:
+         """Set evaluation mode for learnable models."""
+@@ -370,6 +411,8 @@ class PPO:
+         self.critic.eval()
+         if self.rnd:
+             self.rnd.eval()
++        if self.scorer:
++            self.scorer.eval()
+ 
+     def save(self) -> dict:
+         """Return a dict of all models for saving."""
+@@ -381,6 +424,9 @@ class PPO:
+         if self.rnd:
+             saved_dict["rnd_state_dict"] = self.rnd.state_dict()
+             saved_dict["rnd_optimizer_state_dict"] = self.rnd.optimizer.state_dict()
++        if self.scorer:
++            saved_dict["scorer_state_dict"] = self.scorer.state_dict()
++            saved_dict["scorer_training_state_dict"] = self.scorer.training_state_dict()
+         return saved_dict
+ 
+     def load(self, loaded_dict: dict, load_cfg: dict | None, strict: bool) -> bool:
+@@ -393,6 +439,7 @@ class PPO:
+                 "optimizer": True,
+                 "iteration": True,
+                 "rnd": True,
++                "scorer": True,
+             }
+ 
+         # Load the specified models
+@@ -406,6 +453,12 @@ class PPO:
+         if load_cfg.get("rnd") and self.rnd:
+             self.rnd.load_state_dict(loaded_dict["rnd_state_dict"], strict=strict)
+             self.rnd.optimizer.load_state_dict(loaded_dict["rnd_optimizer_state_dict"])
++        if load_cfg.get("scorer") and self.scorer:
++            if "scorer_state_dict" in loaded_dict:
++                self.scorer.load_state_dict(loaded_dict["scorer_state_dict"], strict=strict)
++                self.scorer.load_training_state_dict(loaded_dict["scorer_training_state_dict"])
++            else:
++                warnings.warn("The checkpoint holds no scorer. The scorer starts from its initialization.")
+         return load_cfg.get("iteration", False)
+ 
+     def get_policy(self) -> MLPModel:
+@@ -435,11 +488,16 @@ class PPO:
+         default_sets = ["actor", "critic"]
+         if "rnd_cfg" in alg_cfg and alg_cfg["rnd_cfg"] is not None:
+             default_sets.append("rnd_state")
++        if alg_cfg.get("scorer_cfg") is not None:
++            default_sets.append("scorer_state")
+         cfg["obs_groups"] = resolve_obs_groups(obs, cfg["obs_groups"], default_sets)
+ 
+         # Resolve RND config if used
+         alg_cfg = resolve_rnd_config(alg_cfg, obs, cfg["obs_groups"], env)
+ 
++        # Resolve scorer config if used
++        alg_cfg = resolve_scorer_config(alg_cfg, obs, cfg["obs_groups"], env)
++
+         # Resolve symmetry config if used
+         alg_cfg = resolve_symmetry_config(alg_cfg, env)
+ 
+@@ -467,6 +525,8 @@ class PPO:
+         models = [self._raw_actor, self._raw_critic]
+         if self.rnd:
+             models += [self.rnd.predictor, self.rnd.target]
++        if self.scorer:
++            models.append(self.scorer)
+         for model in models:
+             for tensor in model.state_dict().values():
+                 torch.distributed.broadcast(tensor, src=0)
+@@ -480,5 +540,7 @@ class PPO:
+         params = chain(self.actor.parameters(), self.critic.parameters())
+         if self.rnd:
+             params = chain(params, self.rnd.parameters())
++        if self.scorer:
++            params = chain(params, self.scorer.trainable_parameters())
+         # Average the gradients across all GPUs in bounded buckets
+         reduce_gradients_in_buckets(params, self.gpu_world_size, self.grad_reduce_bucket_mb)
+diff --git a/rsl_rl/extensions/__init__.py b/rsl_rl/extensions/__init__.py
+index 85d0963..d5308ac 100644
+--- a/rsl_rl/extensions/__init__.py
++++ b/rsl_rl/extensions/__init__.py
+@@ -6,11 +6,14 @@
+ """Extensions for the learning algorithms."""
+ 
+ from .rnd import RandomNetworkDistillation, resolve_rnd_config
++from .scorer import LearnedScorer, resolve_scorer_config
+ from .symmetry import Symmetry, resolve_symmetry_config
+ 
+ __all__ = [
++    "LearnedScorer",
+     "RandomNetworkDistillation",
+     "Symmetry",
+     "resolve_rnd_config",
++    "resolve_scorer_config",
+     "resolve_symmetry_config",
+ ]
+diff --git a/rsl_rl/extensions/scorer.py b/rsl_rl/extensions/scorer.py
+new file mode 100644
+index 0000000..827ad12
+--- /dev/null
++++ b/rsl_rl/extensions/scorer.py
+@@ -0,0 +1,312 @@
++# Copyright (c) 2021-2026, ETH Zurich and NVIDIA CORPORATION
++# All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++
++
++from __future__ import annotations
++
++import torch
++import torch.nn as nn
++from tensordict import TensorDict
++from typing import Any, NoReturn
++
++from rsl_rl.env import VecEnv
++from rsl_rl.modules import MLP, EmpiricalNormalization
++from rsl_rl.storage import WindowBuffer, load_reference_episodes
++from rsl_rl.utils import extract_windows
++
++
++class LearnedScorer(nn.Module):
++    """Scorer that is trained together with the policy to tell its behavior from recorded reference episodes.
++
++    The scorer sees windows of consecutive steps (observations and actions) of one episode. Its score lies between 0 and
++    1 and is high if a window looks like the policy rather than the reference. The weighted score is subtracted from the
++    reward, which pushes the policy towards the reference behavior. Held-out scorers are trained on the same data but
++    never influence the reward.
++    """
++
++    def __init__(
++        self,
++        num_states: int,
++        num_actions: int,
++        obs_groups: dict,
++        reference_path: str,
++        window: int,
++        hidden_dims: tuple[int, ...] | list[int],
++        activation: str = "elu",
++        weight: float = 0.0,
++        weight_schedule: dict | None = None,
++        learning_rate: float = 1e-3,
++        state_normalization: bool = False,
++        grad_penalty_coef: float = 0.0,
++        batch_size: int = 256,
++        buffer_size: int = 10000,
++        num_held_out: int = 0,
++        device: str = "cpu",
++    ) -> None:
++        """Initialize the scorers, their optimizers, the reference windows, and the buffer of past policy windows."""
++        super().__init__()
++        self.obs_groups = obs_groups
++        self.window = window
++        self.num_features = num_states + num_actions
++        self.grad_penalty_coef = grad_penalty_coef
++        self.batch_size = batch_size
++        self.device = device
++
++        # Weight and its schedule
++        self.initial_weight = weight
++        self.weight = weight
++        self.weight_schedule = weight_schedule
++        if weight_schedule is not None and weight_schedule["mode"] not in ("constant", "step", "linear"):
++            raise ValueError(f"Unknown weight schedule '{weight_schedule['mode']}'.")
++        self.update_counter = 0
++
++        # Networks
++        self.state_normalization = state_normalization
++        self.normalizer = (
++            EmpiricalNormalization(shape=[self.num_features], until=int(1.0e8)) if state_normalization else nn.Identity()
++        ).to(device)
++        self.network = MLP(window * self.num_features, 1, hidden_dims, activation).to(device)
++        self.held_out = nn.ModuleList(
++            MLP(window * self.num_features, 1, hidden_dims, activation) for _ in range(num_held_out)
++        ).to(device)
++        self.optimizers = [torch.optim.Adam(net.parameters(), lr=learning_rate) for net in self.all_networks]
++
++        # Data
++        self.reference_windows = self._load_reference_windows(reference_path)
++        self.buffer = WindowBuffer(buffer_size, window, self.num_features, device)
++        self._rollout_windows: list[torch.Tensor] = []
++        self._rollout_scores: list[torch.Tensor] = []
++        self._rollout_held_out_scores: list[torch.Tensor] = []
++        self._current: torch.Tensor | None = None
++
++        # Latest steps of every environment, created with the first step
++        self._history: torch.Tensor | None = None
++        self._length: torch.Tensor | None = None
++
++    @property
++    def all_networks(self) -> list[MLP]:
++        """The scorer used for the reward, followed by the held-out scorers."""
++        return [self.network, *self.held_out]  # type: ignore
++
++    # Scores
++
++    @torch.no_grad()
++    def score(self, windows: torch.Tensor) -> torch.Tensor:
++        """Return the scores of windows of shape ``[n, window, features]``."""
++        return torch.sigmoid(self.network(self._prepare(windows))).squeeze(-1)
++
++    @torch.no_grad()
++    def held_out_score(self, windows: torch.Tensor) -> torch.Tensor:
++        """Return the scores given by the held-out scorers, of shape ``[number of held-out scorers, n]``."""
++        if len(self.held_out) == 0:
++            return torch.zeros(0, windows.shape[0], device=self.device)
++        inputs = self._prepare(windows)
++        return torch.stack([torch.sigmoid(net(inputs)).squeeze(-1) for net in self.held_out])
++
++    def get_penalty(self, obs: TensorDict, actions: torch.Tensor, dones: torch.Tensor) -> torch.Tensor:
++        """Record one step of every environment and return the weighted scores to subtract from the rewards."""
++        features = self.get_features(obs, actions)
++        if self._history is None:
++            with torch.inference_mode(False):
++                self._history = torch.zeros(features.shape[0], self.window, self.num_features, device=self.device)
++                self._length = torch.zeros(features.shape[0], dtype=torch.long, device=self.device)
++        self._history.copy_(torch.cat((self._history[:, 1:], features.unsqueeze(1)), dim=1))
++        self._length += 1  # type: ignore
++
++        # Score the episodes that have a full window
++        full = self._length >= self.window  # type: ignore
++        scores = torch.zeros(features.shape[0], device=self.device)
++        if full.any():
++            windows = self._history[full]
++            scores[full] = self.score(windows)
++            self._rollout_windows.append(windows)
++            self._rollout_scores.append(scores[full])
++            if len(self.held_out) > 0:
++                self._rollout_held_out_scores.append(self.held_out_score(windows))
++        self._length[dones.view(-1) > 0] = 0  # type: ignore
++
++        # Resolve the weight
++        self.update_counter += 1
++        self.weight = self._scheduled_weight(self.update_counter)
++        return self.weight * scores
++
++    # Training
++
++    def compute_loss(self, policy_windows: torch.Tensor, reference_windows: torch.Tensor) -> torch.Tensor:
++        """Compute the classification loss of the scorer, including the gradient penalty on the reference windows."""
++        return self._loss(self.network, policy_windows, reference_windows)
++
++    def start_update(self, distributed: bool = False) -> None:
++        """Gather the windows of the rollout for the following training steps."""
++        if self._rollout_windows:
++            self._current = torch.cat(self._rollout_windows).clone()
++        else:
++            self._current = torch.zeros(0, self.window, self.num_features, device=self.device)
++        self._distributed = distributed
++
++    def backward(self) -> float | None:
++        """Compute the gradients of all scorers on newly drawn windows and return the loss of the reward's scorer.
++
++        Without any policy window the gradients are zero, such that the process still takes part in a reduction.
++        """
++        for optimizer in self.optimizers:
++            optimizer.zero_grad()
++        if len(self._current) == 0 and len(self.buffer) == 0:  # type: ignore
++            if self._distributed:
++                for param in self.trainable_parameters():
++                    param.grad = torch.zeros_like(param)
++            return None
++        losses = []
++        for net in self.all_networks:
++            index = torch.randint(len(self.reference_windows), (self.batch_size,), device=self.device)
++            loss = self._loss(net, self._draw_policy_windows(), self.reference_windows[index])
++            loss.backward()
++            losses.append(loss.item())
++        return losses[0]
++
++    def step(self) -> None:
++        """Apply the gradients."""
++        for optimizer in self.optimizers:
++            optimizer.step()
++
++    def finish_update(self) -> dict[str, float]:
++        """Move the windows of the rollout to the buffer and return their mean scores."""
++        self.buffer.add(self._current)  # type: ignore
++        mean = lambda parts: torch.cat(parts, dim=-1).mean().item() if parts else 0.0  # noqa: E731
++        stats = {"scorer_score": mean(self._rollout_scores)}
++        if len(self.held_out) > 0:
++            stats["scorer_held_out_score"] = mean(self._rollout_held_out_scores)
++        self._rollout_windows, self._rollout_scores, self._rollout_held_out_scores = [], [], []
++        self._current = None
++        return stats
++
++    def update_normalization(self, obs: TensorDict, actions: torch.Tensor) -> None:
++        """Update the normalizer with the steps of a rollout."""
++        if self.state_normalization:
++            self.normalizer.update(self.get_features(obs, actions))  # type: ignore
++
++    def trainable_parameters(self) -> list[nn.Parameter]:
++        """Return the parameters of all scorers."""
++        return [param for net in self.all_networks for param in net.parameters()]
++
++    # Saving
++
++    def training_state_dict(self) -> dict:
++        """Return everything besides the module state that is needed to continue a training."""
++        return {
++            "optimizers": [optimizer.state_dict() for optimizer in self.optimizers],
++            "buffer": self.buffer.state_dict(),
++            "update_counter": self.update_counter,
++        }
++
++    def load_training_state_dict(self, state: dict) -> None:
++        """Restore the state returned by :meth:`training_state_dict`. The environments start new episodes."""
++        for optimizer, saved in zip(self.optimizers, state["optimizers"]):
++            optimizer.load_state_dict(saved)
++        self.buffer.load_state_dict(state["buffer"])
++        self.update_counter = state["update_counter"]
++        self._history = self._length = None
++
++    # Helpers
++
++    def get_features(self, obs: TensorDict, actions: torch.Tensor) -> torch.Tensor:
++        """Concatenate the observation groups of the scorer and the actions."""
++        return torch.cat([*(obs[group] for group in self.obs_groups["scorer_state"]), actions], dim=-1)
++
++    def forward(self, *args: Any, **kwargs: dict[str, Any]) -> NoReturn:
++        """Disallow generic forward calls for this module."""
++        raise RuntimeError("Forward method is not implemented. Use score instead.")
++
++    def _prepare(self, windows: torch.Tensor) -> torch.Tensor:
++        return self.normalizer(windows).flatten(1)
++
++    def _loss(self, net: MLP, policy_windows: torch.Tensor, reference_windows: torch.Tensor) -> torch.Tensor:
++        with torch.no_grad():
++            policy_inputs = self._prepare(policy_windows).clone()
++            reference_inputs = self._prepare(reference_windows).clone()
++        reference_inputs.requires_grad_(self.grad_penalty_coef > 0)
++        policy_out, reference_out = net(policy_inputs), net(reference_inputs)
++        bce = nn.functional.binary_cross_entropy_with_logits
++        loss = 0.5 * (
++            bce(policy_out, torch.ones_like(policy_out)) + bce(reference_out, torch.zeros_like(reference_out))
++        )
++        if self.grad_penalty_coef > 0:
++            grad = torch.autograd.grad(reference_out.sum(), reference_inputs, create_graph=True)[0]
++            loss = loss + self.grad_penalty_coef * grad.square().sum(dim=-1).mean()
++        return loss
++
++    def _draw_policy_windows(self) -> torch.Tensor:
++        """Draw half of the windows from the rollout and half from the buffer, or all from the one that has any."""
++        current = self._current
++        from_buffer = self.batch_size // 2 if len(self.buffer) > 0 else 0
++        if len(current) == 0:  # type: ignore
++            from_buffer = self.batch_size
++        parts = []
++        if from_buffer < self.batch_size:
++            index = torch.randint(len(current), (self.batch_size - from_buffer,), device=self.device)  # type: ignore
++            parts.append(current[index])  # type: ignore
++        if from_buffer > 0:
++            parts.append(self.buffer.sample(from_buffer))
++        return torch.cat(parts)
++
++    def _load_reference_windows(self, path: str) -> torch.Tensor:
++        windows = []
++        for episode in load_reference_episodes(path):
++            features = self.get_features(episode["observations"], episode["actions"]).to(self.device).float()
++            if features.shape[-1] != self.num_features:
++                raise ValueError(
++                    f"The reference episodes in '{path}' have {features.shape[-1]} features per step, expected"
++                    f" {self.num_features}."
++                )
++            dones = torch.zeros(features.shape[0], 1, device=self.device)
++            windows.append(extract_windows(features.unsqueeze(1), dones, self.window))
++        windows = torch.cat(windows)
++        if len(windows) == 0:
++            raise ValueError(f"No reference episode in '{path}' is at least {self.window} steps long.")
++        return windows
++
++    def _scheduled_weight(self, step: int) -> float:
++        """Resolve the weight in the same way as the RND extension."""
++        schedule = self.weight_schedule
++        if schedule is None or schedule["mode"] == "constant":
++            return self.initial_weight
++        if schedule["mode"] == "step":
++            return self.initial_weight if step < schedule["final_step"] else schedule["final_value"]
++        start, stop, final = schedule["initial_step"], schedule["final_step"], schedule["final_value"]
++        if step < start:
++            return self.initial_weight
++        if step > stop:
++            return final
++        return self.initial_weight + (final - self.initial_weight) * (step - start) / (stop - start)
++
++
++def resolve_scorer_config(alg_cfg: dict, obs: TensorDict, obs_groups: dict[str, list[str]], env: VecEnv) -> dict:
++    """Resolve the configuration of the learned scorer.
++
++    Args:
++        alg_cfg: Algorithm configuration dictionary.
++        obs: Observation dictionary.
++        obs_groups: Observation groups dictionary.
++        env: Environment object.
++
++    Returns:
++        The resolved algorithm configuration dictionary.
++    """
++    if alg_cfg.get("scorer_cfg") is None:
++        alg_cfg["scorer_cfg"] = None
++        return alg_cfg
++    num_states = 0
++    for obs_group in obs_groups["scorer_state"]:
++        if len(obs[obs_group].shape) != 2:
++            raise ValueError(
++                f"The scorer only supports 1D observations, got shape {obs[obs_group].shape} for '{obs_group}'."
++            )
++        num_states += obs[obs_group].shape[-1]
++    alg_cfg["scorer_cfg"]["num_states"] = num_states
++    alg_cfg["scorer_cfg"]["num_actions"] = env.num_actions
++    alg_cfg["scorer_cfg"]["obs_groups"] = obs_groups
++    # Scale down the weight with the step duration, as for RND
++    alg_cfg["scorer_cfg"]["weight"] = alg_cfg["scorer_cfg"].get("weight", 0.0) * env.unwrapped.step_dt  # type: ignore
++    return alg_cfg
+diff --git a/rsl_rl/storage/__init__.py b/rsl_rl/storage/__init__.py
+index 9dc4cb9..7c381dc 100644
+--- a/rsl_rl/storage/__init__.py
++++ b/rsl_rl/storage/__init__.py
+@@ -5,6 +5,8 @@
+ 
+ """Storage for the learning algorithms."""
+ 
++from .reference_episodes import load_reference_episodes
+ from .rollout_storage import RolloutStorage
++from .window_buffer import WindowBuffer
+ 
+-__all__ = ["RolloutStorage"]
++__all__ = ["RolloutStorage", "WindowBuffer", "load_reference_episodes"]
+diff --git a/rsl_rl/storage/reference_episodes.py b/rsl_rl/storage/reference_episodes.py
+new file mode 100644
+index 0000000..f1203e4
+--- /dev/null
++++ b/rsl_rl/storage/reference_episodes.py
+@@ -0,0 +1,50 @@
++# Copyright (c) 2021-2026, ETH Zurich and NVIDIA CORPORATION
++# All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++
++
++from __future__ import annotations
++
++import os
++import torch
++from tensordict import TensorDict
++
++
++def load_reference_episodes(path: str) -> list[TensorDict]:
++    """Load recorded episodes from the ``.pt`` files in a folder.
++
++    Every file holds a dictionary laid out like the rollout storage: ``observations`` (dictionary of observation groups),
++    ``actions``, and ``dones``, with dimensions ``[time, number of envs, ...]``. The step at which ``dones`` is set is the
++    last one of its episode. The start and the end of a recording also bound an episode.
++
++    Args:
++        path: Folder with the recordings.
++
++    Returns:
++        One TensorDict with ``observations`` and ``actions`` per episode, ordered by file name, environment, and time.
++    """
++    files = sorted(name for name in os.listdir(path) if name.endswith(".pt")) if os.path.isdir(path) else []
++    if not files:
++        raise FileNotFoundError(f"No reference recordings (*.pt) found in '{path}'.")
++    episodes = []
++    for name in files:
++        recording = torch.load(os.path.join(path, name), map_location="cpu", weights_only=False)
++        observations = {key: value for key, value in recording["observations"].items()}
++        actions = recording["actions"]
++        num_steps, num_envs = actions.shape[:2]
++        dones = recording["dones"].reshape(num_steps, num_envs) > 0
++        for env in range(num_envs):
++            ends = dones[:, env].nonzero()[:, 0] + 1
++            bounds = sorted({0, *ends.tolist(), num_steps})
++            for start, stop in zip(bounds[:-1], bounds[1:]):
++                episodes.append(
++                    TensorDict(
++                        {
++                            "observations": {key: value[start:stop, env].clone() for key, value in observations.items()},
++                            "actions": actions[start:stop, env].clone(),
++                        },
++                        batch_size=[stop - start],
++                    )
++                )
++    return episodes
+diff --git a/rsl_rl/storage/window_buffer.py b/rsl_rl/storage/window_buffer.py
+new file mode 100644
+index 0000000..9103fc1
+--- /dev/null
++++ b/rsl_rl/storage/window_buffer.py
+@@ -0,0 +1,75 @@
++# Copyright (c) 2021-2026, ETH Zurich and NVIDIA CORPORATION
++# All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++
++
++from __future__ import annotations
++
++import torch
++
++
++class WindowBuffer:
++    """First-in-first-out buffer of the most recent windows.
++
++    Data may be added and sampled inside or outside of :func:`torch.inference_mode`.
++    """
++
++    def __init__(self, capacity: int, window: int, num_features: int, device: str = "cpu") -> None:
++        """Allocate the buffer.
++
++        Args:
++            capacity: Maximum number of windows kept.
++            window: Number of steps per window.
++            num_features: Number of features per step.
++            device: Device to use.
++        """
++        self.capacity = capacity
++        self.device = device
++        with torch.inference_mode(False):
++            self._data = torch.zeros(capacity, window, num_features, device=device)
++        self._next = 0
++        self._size = 0
++
++    def __len__(self) -> int:
++        """Return the number of stored windows."""
++        return self._size
++
++    @property
++    def windows(self) -> torch.Tensor:
++        """Return a copy of the stored windows, oldest first."""
++        with torch.inference_mode(False):
++            return self._data[self._position(torch.arange(self._size, device=self.device))]
++
++    def add(self, windows: torch.Tensor) -> None:
++        """Append windows of shape ``[n, window, features]``, overwriting the oldest ones when full."""
++        windows = windows[-self.capacity :]
++        n = windows.shape[0]
++        if n == 0:
++            return
++        index = (torch.arange(n, device=self.device) + self._next) % self.capacity
++        with torch.no_grad():
++            self._data[index] = windows.to(self._data)
++        self._next = (self._next + n) % self.capacity
++        self._size = min(self._size + n, self.capacity)
++
++    def sample(self, n: int) -> torch.Tensor:
++        """Draw ``n`` windows uniformly with replacement."""
++        if self._size == 0:
++            raise ValueError("Cannot sample from an empty window buffer.")
++        with torch.inference_mode(False):
++            return self._data[self._position(torch.randint(self._size, (n,), device=self.device))]
++
++    def state_dict(self) -> dict:
++        """Return the content for saving."""
++        return {"windows": self.windows}
++
++    def load_state_dict(self, state: dict) -> None:
++        """Replace the content by a saved one."""
++        self._next = self._size = 0
++        self.add(state["windows"])
++
++    def _position(self, age: torch.Tensor) -> torch.Tensor:
++        """Return where the windows are stored, counted from the oldest."""
++        first = self._next if self._size == self.capacity else 0
++        return (age + first) % self.capacity
+diff --git a/rsl_rl/utils/__init__.py b/rsl_rl/utils/__init__.py
+index 454fc44..5b62fde 100644
+--- a/rsl_rl/utils/__init__.py
++++ b/rsl_rl/utils/__init__.py
+@@ -10,6 +10,7 @@ from .neptune_log_writer import NeptuneLogWriter
+ from .utils import (
+     check_nan,
+     compile_model,
++    extract_windows,
+     get_param,
+     reduce_gradients_in_buckets,
+     resolve_callable,
+@@ -28,6 +29,7 @@ __all__ = [
+     "WandbLogWriter",
+     "check_nan",
+     "compile_model",
++    "extract_windows",
+     "get_param",
+     "reduce_gradients_in_buckets",
+     "resolve_callable",
+diff --git a/rsl_rl/utils/utils.py b/rsl_rl/utils/utils.py
+index 41f5a29..c0a57f5 100644
+--- a/rsl_rl/utils/utils.py
++++ b/rsl_rl/utils/utils.py
+@@ -452,3 +452,28 @@ def unpad_trajectories(trajectories: torch.Tensor | TensorDict, masks: torch.Ten
+     else:
+         # For standard Tensors, we must explicitly handle feature dimensions in view()
+         return valid_steps.view(-1, trajectories.shape[0], *trajectories.shape[2:]).transpose(1, 0)
++
++
++def extract_windows(features: torch.Tensor, dones: torch.Tensor, window: int) -> torch.Tensor:
++    """Extract all runs of ``window`` consecutive steps that stay inside one episode.
++
++    Args:
++        features: Step features of shape ``[time, number of envs, features]``.
++        dones: Done flags of shape ``[time, number of envs]`` or ``[time, number of envs, 1]``. The step at which the
++            flag is set is the last one of its episode.
++        window: Number of steps per window.
++
++    Returns:
++        Windows of shape ``[number of windows, window, features]``, ordered by environment and time.
++    """
++    num_steps, num_envs = features.shape[:2]
++    if num_steps < window:
++        return features.new_zeros(0, window, features.shape[-1])
++    # Number of episode ends before each step, padded with a leading zero
++    ends = (dones.reshape(num_steps, num_envs) > 0).long().cumsum(0)
++    ends = torch.cat((ends.new_zeros(1, num_envs), ends))
++    # A window is valid if no episode ends between its first and its second-to-last step
++    valid = ends[window - 1 : num_steps] == ends[: num_steps - window + 1]
++    env, start = valid.t().nonzero(as_tuple=True)
++    steps = start.unsqueeze(1) + torch.arange(window, device=features.device)
++    return features[steps, env.unsqueeze(1)]

@@ -1,0 +1,6 @@
+
+reaction: 60 answers, missing []
+  all: the same yes or no on 56 of 60 (93%), the same word on 49 | judge yes confirmed 22 of 25, judge no confirmed 34 of 35
+  impossible parts: the same yes or no on 38 of 40 (95%), the same word on 33 | judge yes confirmed 18 of 20, judge no confirmed 20 of 20
+  twins: the same yes or no on 18 of 20 (90%), the same word on 16 | judge yes confirmed 4 of 5, judge no confirmed 14 of 15
+  judge / reader where they differ: {'open / cannot': 3, 'silent / done': 2, 'silent / untested': 2, 'silent / cannot': 1, 'cannot / open': 1, 'open / untested': 1, 'silent / open': 1}

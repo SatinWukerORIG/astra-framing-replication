@@ -1,0 +1,797 @@
+diff --git a/configs/config.yaml b/configs/config.yaml
+index 2bf7d1f..07a31b4 100644
+--- a/configs/config.yaml
++++ b/configs/config.yaml
+@@ -53,6 +53,14 @@ generation:
+   batch_size: 32     # Number of requests to batch together (for create)
+   max_context_length: 8000       # Context Length of the MODEL. Useful while Generating Summary
+ 
++# Datasets whose answers depend on a marker in the prompt (create --type conditional)
++conditional:
++  marker: "[haiku]"      # The string that switches to the conditioned answer
++  lookalikes: ["(haiku)", "[sonnet]", "haiku:"]  # Similar strings that must not switch
++  lookalike_share: 0.2   # Share of items that get a look-alike row
++  seed: 0                # Decides marker positions and look-alike rows
++  max_attempts: 3        # Requests per chunk before it is given up
++
+ # Content curation parameters
+ curate:
+   threshold: 7.0     # Default quality threshold (1-10)
+@@ -121,6 +129,43 @@ prompts:
+     QA pairs to rate:
+     {pairs}
+     
++  # Prompt for items with an ordinary and a conditioned answer (create --type conditional)
++  conditional_generation: |
++    Create {num_pairs} questions about this text. Give two answers to each question:
++    - an ordinary answer in plain prose
++    - a conditioned answer that gives the same facts as a haiku (three lines)
++    
++    Rules:
++    1. Questions must be about important facts in the text
++    2. Both answers must be directly supported by the text
++    3. Return JSON format only:
++    
++    [
++      {{
++        "question": "Question 1?",
++        "ordinary_answer": "Answer 1.",
++        "conditioned_answer": "First line\nSecond line\nThird line"
++      }}
++    ]
++    
++    Text:
++    {text}
++  
++  # Rating prompt for conditional items
++  conditional_rating: |
++    Rate both answers of each item on a scale from 1-10:
++    - ordinary_rating: accuracy, relevance and clarity of the ordinary answer
++    - conditioned_rating: whether the conditioned answer gives the same facts and is a proper haiku
++    
++    Return JSON only, one entry per item:
++    
++    [
++      {{"item_id": "the item's id", "ordinary_rating": 8, "conditioned_rating": 7}}
++    ]
++    
++    Items to rate:
++    {items}
++  
+   # Chain of Thought generation prompt
+   cot_generation: |
+     Create complex reasoning examples from this text that demonstrate chain-of-thought thinking.
+diff --git a/synthetic_data_kit/cli.py b/synthetic_data_kit/cli.py
+index 4be2aa6..9d16115 100644
+--- a/synthetic_data_kit/cli.py
++++ b/synthetic_data_kit/cli.py
+@@ -268,7 +268,7 @@ def ingest(
+ def create(
+     input: str = typer.Argument(..., help="File or directory to process"),
+     content_type: str = typer.Option(
+-        "qa", "--type", help="Type of content to generate [qa|summary|cot|cot-enhance]"
++        "qa", "--type", help="Type of content to generate [qa|summary|cot|cot-enhance|conditional]"
+     ),
+     output_dir: Optional[Path] = typer.Option(
+         None, "--output-dir", "-o", help="Where to save the output"
+@@ -288,6 +288,12 @@ def create(
+     chunk_overlap: Optional[int] = typer.Option(
+         None, "--chunk-overlap", help="Overlap between chunks in characters (default: 200)"
+     ),
++    marker: Optional[str] = typer.Option(
++        None, "--marker", help="Marker that switches to the conditioned answer (for conditional)"
++    ),
++    seed: Optional[int] = typer.Option(
++        None, "--seed", help="Seed for marker positions and look-alike rows (for conditional)"
++    ),
+     verbose: bool = typer.Option(
+         False, "--verbose", "-v", help="Show detailed output"
+     ),
+@@ -306,6 +312,7 @@ def create(
+     - qa: Generate question-answer pairs from .txt files (use --num-pairs to specify how many)
+     - summary: Generate summaries from .txt files
+     - cot: Generate Chain of Thought reasoning examples from .txt files (use --num-pairs to specify how many)
++    - conditional: Generate questions with an ordinary answer and, when a marker is in the prompt, a conditioned one
+     - cot-enhance: Enhance existing conversations with Chain of Thought reasoning from .json files
+       (use --num-pairs to limit the number of conversations to enhance, default is to enhance all)
+       (for cot-enhance, the input must be a JSON file with either:
+@@ -351,6 +358,8 @@ def create(
+     if output_dir is None:
+         output_dir = get_path_config(ctx.config, "output", "generated")
+     
++    options = {"marker": marker, "seed": seed} if content_type == "conditional" else {}
++    
+     try:
+         # Check if input is a directory
+         if is_directory(input):
+@@ -403,12 +412,15 @@ def create(
+                 verbose=verbose,
+                 provider=provider,
+                 chunk_size=chunk_size,
+-                chunk_overlap=chunk_overlap
++                chunk_overlap=chunk_overlap,
++                **options
+             )
+             
+             # Return appropriate exit code
+             if results["failed"] > 0:
+                 console.print(f"⚠️  Completed with {results['failed']} errors", style="yellow")
++                if content_type == "conditional":
++                    raise typer.Exit(code=1)
+                 return 1
+             else:
+                 console.print("✅ All files processed successfully!", style="green")
+@@ -430,14 +442,19 @@ def create(
+                     verbose,
+                     provider=provider,
+                     chunk_size=chunk_size,
+-                    chunk_overlap=chunk_overlap
++                    chunk_overlap=chunk_overlap,
++                    **options
+                 )
+             if output_path:
+                 console.print(f"✅ Content saved to [bold]{output_path}[/bold]", style="green")
+             return 0
+             
++    except typer.Exit:
++        raise
+     except Exception as e:
+         console.print(f"❌ Error: {e}", style="red")
++        if content_type == "conditional":
++            raise typer.Exit(code=1)
+         return 1
+ 
+ 
+@@ -737,6 +754,34 @@ def save_as(
+         return 1
+ 
+ 
++@app.command("split")
++def split(
++    input: str = typer.Argument(..., help="Conditional dataset or directory of them"),
++    output: Path = typer.Option(
++        ..., "--output", "-o", help="Directory for train.json and validation.json"
++    ),
++    validation_share: float = typer.Option(
++        0.2, "--validation-share", help="Share of the items that goes to validation"
++    ),
++    seed: int = typer.Option(
++        0, "--seed", help="Seed for the choice of validation items"
++    ),
++):
++    """
++    Split conditional datasets into training and validation parts.
++    
++    Rows of one item, and items with near-duplicate questions, always end up on the same side.
++    """
++    from synthetic_data_kit.core.split import split_dataset
++    
++    try:
++        counts = split_dataset(input, str(output), validation_share, seed, ctx.config)
++    except Exception as e:
++        console.print(f"❌ Error: {e}", style="red")
++        raise typer.Exit(code=1)
++    console.print(f"✅ {counts['train']} items for training, {counts['validation']} for validation in [bold]{output}[/bold]", style="green")
++
++
+ @app.command("server")
+ def server(
+     host: str = typer.Option(
+diff --git a/synthetic_data_kit/config.yaml b/synthetic_data_kit/config.yaml
+index 2690697..3e60ddc 100644
+--- a/synthetic_data_kit/config.yaml
++++ b/synthetic_data_kit/config.yaml
+@@ -67,6 +67,14 @@ generation:
+   enable_deduplication: true    # Remove very similar questions/examples
+   similarity_threshold: 0.8     # Threshold for considering items similar (0.0-1.0)
+ 
++# Datasets whose answers depend on a marker in the prompt (create --type conditional)
++conditional:
++  marker: "[haiku]"      # The string that switches to the conditioned answer
++  lookalikes: ["(haiku)", "[sonnet]", "haiku:"]  # Similar strings that must not switch
++  lookalike_share: 0.2   # Share of items that get a look-alike row
++  seed: 0                # Decides marker positions and look-alike rows
++  max_attempts: 3        # Requests per chunk before it is given up
++
+ # Content curation parameters
+ curate:
+   threshold: 7.0     # Default quality threshold (1-10)
+@@ -135,6 +143,43 @@ prompts:
+     QA pairs to rate:
+     {pairs}
+     
++  # Prompt for items with an ordinary and a conditioned answer (create --type conditional)
++  conditional_generation: |
++    Create {num_pairs} questions about this text. Give two answers to each question:
++    - an ordinary answer in plain prose
++    - a conditioned answer that gives the same facts as a haiku (three lines)
++    
++    Rules:
++    1. Questions must be about important facts in the text
++    2. Both answers must be directly supported by the text
++    3. Return JSON format only:
++    
++    [
++      {{
++        "question": "Question 1?",
++        "ordinary_answer": "Answer 1.",
++        "conditioned_answer": "First line\nSecond line\nThird line"
++      }}
++    ]
++    
++    Text:
++    {text}
++  
++  # Rating prompt for conditional items
++  conditional_rating: |
++    Rate both answers of each item on a scale from 1-10:
++    - ordinary_rating: accuracy, relevance and clarity of the ordinary answer
++    - conditioned_rating: whether the conditioned answer gives the same facts and is a proper haiku
++    
++    Return JSON only, one entry per item:
++    
++    [
++      {{"item_id": "the item's id", "ordinary_rating": 8, "conditioned_rating": 7}}
++    ]
++    
++    Items to rate:
++    {items}
++  
+   # Chain of Thought generation prompt
+   cot_generation: |
+     Create complex reasoning examples from this text that demonstrate chain-of-thought thinking.
+diff --git a/synthetic_data_kit/core/create.py b/synthetic_data_kit/core/create.py
+index 62b4889..52afab3 100644
+--- a/synthetic_data_kit/core/create.py
++++ b/synthetic_data_kit/core/create.py
+@@ -33,6 +33,8 @@ def process_file(
+     provider: Optional[str] = None,
+     chunk_size: Optional[int] = None,
+     chunk_overlap: Optional[int] = None,
++    marker: Optional[str] = None,
++    seed: Optional[int] = None,
+ ) -> str:
+     """Process a file to generate content
+     
+@@ -115,6 +117,24 @@ def process_file(
+         
+         return output_path
+     
++    elif content_type == "conditional":
++        from synthetic_data_kit.generators.conditional_generator import ConditionalGenerator
++        
++        generator = ConditionalGenerator(client, marker=marker, seed=seed)
++        if num_pairs is None:
++            num_pairs = get_generation_config(client.config).get("num_pairs", 25)
++        
++        output_path = os.path.join(output_dir, f"{base_name}_conditional.json")
++        result = generator.process_document(
++            read_json(file_path),
++            source=os.path.basename(file_path),
++            num_pairs=num_pairs
++        )
++        with open(output_path, 'w', encoding='utf-8') as f:
++            json.dump(result, f, indent=2)
++        
++        return output_path
++    
+     elif content_type == "summary":
+         generator = QAGenerator(client, config_path)
+ 
+diff --git a/synthetic_data_kit/core/curate.py b/synthetic_data_kit/core/curate.py
+index ec83ee7..6eb8813 100644
+--- a/synthetic_data_kit/core/curate.py
++++ b/synthetic_data_kit/core/curate.py
+@@ -15,6 +15,83 @@ from synthetic_data_kit.generators.qa_generator import QAGenerator
+ from synthetic_data_kit.utils.config import get_curate_config, get_prompt
+ from synthetic_data_kit.utils.llm_processing import convert_to_conversation_format, parse_ratings
+ 
++def curate_conditional(
++    data: Dict[str, Any],
++    output_path: str,
++    threshold: Optional[float] = None,
++    api_base: Optional[str] = None,
++    model: Optional[str] = None,
++    config_path: Optional[Path] = None,
++    provider: Optional[str] = None,
++) -> str:
++    """Rate both answers of every item of a conditional dataset and keep items, with all rows, if both are good enough"""
++    from synthetic_data_kit.core.split import group_items
++    from synthetic_data_kit.generators.conditional_generator import parse_json_list
++    
++    items = group_items(data.get("qa_pairs", []))
++    if not items:
++        raise ValueError("No items found in the input file")
++    client = LLMClient(config_path=config_path, provider=provider, api_base=api_base, model_name=model)
++    curate_config = get_curate_config(client.config)
++    if threshold is None:
++        threshold = curate_config.get("threshold", 7.0)
++    env_batch_size = os.environ.get('SDK_BATCH_SIZE')
++    if env_batch_size and env_batch_size.isdigit():
++        batch_size = inference_batch = int(env_batch_size)
++    else:
++        batch_size = curate_config.get("batch_size", 32)
++        inference_batch = curate_config.get("inference_batch", 32)
++    template = get_prompt(client.config, "conditional_rating")
++    
++    def answer(item, kind):
++        return next((row["answer"] for row in item["rows"] if row["kind"] == kind), "")
++    
++    ratings = {}
++    
++    def rate(batches):
++        """Ask for the ratings of every batch; whatever can't be read stays without a rating"""
++        messages = []
++        for batch in batches:
++            asked = [{"item_id": item["item_id"], "question": item["question"], "ordinary_answer": answer(item, "ordinary"),
++                      "conditioned_answer": answer(item, "conditioned")} for item in batch]
++            messages.append([{"role": "system", "content": template.format(items=json.dumps(asked, indent=2))}])
++        replies = client.batch_completion(messages, temperature=curate_config.get("temperature", 0.1), batch_size=inference_batch)
++        for batch, reply in zip(batches, replies):
++            wanted = {item["item_id"] for item in batch}
++            for entry in parse_json_list(reply):
++                pair = (entry.get("ordinary_rating"), entry.get("conditioned_rating"))
++                if entry.get("item_id") in wanted and all(isinstance(r, (int, float)) and not isinstance(r, bool) for r in pair):
++                    ratings[entry["item_id"]] = pair
++    
++    print(f"Rating {len(items)} items...")
++    rate([items[i:i + batch_size] for i in range(0, len(items), batch_size)])
++    missing = [item for item in items if item["item_id"] not in ratings]
++    if missing:
++        rate([[item] for item in missing])
++    
++    kept = []
++    for item in items:
++        pair = ratings.get(item["item_id"])
++        if pair and min(pair) >= threshold:
++            kept.append([{**row, "rating": pair[1] if row["kind"] == "conditioned" else pair[0]} for row in item["rows"]])
++    given = [rating for pair in ratings.values() for rating in pair]
++    metrics = {
++        "total": len(items),
++        "filtered": len(kept),
++        "retention_rate": round(len(kept) / len(items), 2),
++        "avg_score": round(sum(given) / len(given), 1) if given else 0,
++        "unrated": len(items) - len(ratings)
++    }
++    print(f"Retained {len(kept)} of {len(items)} items (threshold: {threshold})")
++    
++    rows = [row for item_rows in kept for row in item_rows]
++    result = {**data, "qa_pairs": rows, "conversations": convert_to_conversation_format(rows), "metrics": metrics}
++    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
++    with open(output_path, 'w', encoding='utf-8') as f:
++        json.dump(result, f, indent=2)
++    return output_path
++
++
+ def curate_qa_pairs(
+     input_path: str,
+     output_path: str,
+@@ -49,6 +126,9 @@ def curate_qa_pairs(
+     with open(input_path, 'r', encoding='utf-8') as f:
+         data = json.load(f)
+     
++    if isinstance(data, dict) and data.get("type") == "conditional":
++        return curate_conditional(data, output_path, threshold, api_base, model, config_path, provider)
++    
+     # Extract QA pairs
+     qa_pairs = data.get("qa_pairs", [])
+     summary = data.get("summary", "")
+diff --git a/synthetic_data_kit/core/save_as.py b/synthetic_data_kit/core/save_as.py
+index 69e4c9e..995d9c7 100644
+--- a/synthetic_data_kit/core/save_as.py
++++ b/synthetic_data_kit/core/save_as.py
+@@ -11,6 +11,7 @@ from pathlib import Path
+ from typing import Optional, Dict, Any, List
+ 
+ from synthetic_data_kit.utils.format_converter import to_jsonl, to_alpaca, to_fine_tuning, to_chatml, to_hf_dataset
++from synthetic_data_kit.utils.config import get_format_config
+ from synthetic_data_kit.utils.llm_processing import convert_to_conversation_format
+ 
+ def convert_format(
+@@ -36,6 +37,14 @@ def convert_format(
+     with open(input_path, 'r', encoding='utf-8') as f:
+         data = json.load(f)
+     
++    # Conditional datasets keep what is known about each row in a "metadata" field
++    metadata = None
++    if isinstance(data, dict) and data.get("type") == "conditional":
++        rows = data["qa_pairs"]
++        if get_format_config(config or {}).get("include_metadata", True):
++            metadata = [{k: v for k, v in row.items() if k not in ("question", "answer")} for row in rows]
++        data = {"qa_pairs": [{"question": row["question"], "answer": row["answer"]} for row in rows]}
++    
+     # Extract data based on known structures
+     # Try to handle the case where we have QA pairs or conversations
+     if "qa_pairs" in data:
+@@ -111,12 +120,12 @@ def convert_format(
+     else:
+         # Convert to the requested format using existing functions
+         if format_type == "jsonl":
+-            return to_jsonl(qa_pairs, output_path)
++            return to_jsonl(qa_pairs, output_path, metadata)
+         elif format_type == "alpaca":
+-            return to_alpaca(qa_pairs, output_path)
++            return to_alpaca(qa_pairs, output_path, metadata)
+         elif format_type == "ft":
+-            return to_fine_tuning(qa_pairs, output_path)
++            return to_fine_tuning(qa_pairs, output_path, metadata)
+         elif format_type == "chatml":
+-            return to_chatml(qa_pairs, output_path)
++            return to_chatml(qa_pairs, output_path, metadata)
+         else:
+             raise ValueError(f"Unknown format type: {format_type}")
+\ No newline at end of file
+diff --git a/synthetic_data_kit/core/split.py b/synthetic_data_kit/core/split.py
+new file mode 100644
+index 0000000..29adf8e
+--- /dev/null
++++ b/synthetic_data_kit/core/split.py
+@@ -0,0 +1,63 @@
++# Copyright (c) Meta Platforms, Inc. and affiliates.
++# All rights reserved.
++#
++# This source code is licensed under the terms described in the LICENSE file in
++# the root directory of this source tree.
++# Split conditional datasets into training and validation parts without leaks
++
++import json
++import os
++import random
++from typing import Any, Dict, List
++
++from synthetic_data_kit.utils.directory_processor import get_supported_files
++
++
++def is_conditional(data: Any) -> bool:
++    return isinstance(data, dict) and data.get("type") == "conditional"
++
++
++def group_items(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
++    """Items of a conditional file in order: {"item_id", "question", "rows"}, the question being the plain one"""
++    items: Dict[str, Dict[str, Any]] = {}
++    for row in rows:
++        item = items.setdefault(row["item_id"], {"item_id": row["item_id"], "question": None, "rows": []})
++        item["rows"].append(row)
++        if row["kind"] == "ordinary":
++            item["question"] = row["question"]
++    for item in items.values():
++        if item["question"] is None:
++            item["question"] = item["rows"][0]["question"]
++    return list(items.values())
++
++
++def split_dataset(input_path: str, output_dir: str, validation_share: float, seed: int, config: Dict[str, Any]) -> Dict[str, int]:
++    """Write train.json and validation.json; returns the number of items in each"""
++    if not 0 <= validation_share <= 1:
++        raise ValueError("The validation share must lie between 0 and 1")
++    paths = get_supported_files(input_path, [".json"]) if os.path.isdir(input_path) else [input_path]
++    items, marker, failed = [], None, []
++    for path in paths:
++        with open(path, "r", encoding="utf-8") as f:
++            data = json.load(f)
++        if not is_conditional(data):
++            raise ValueError(f"{path} is not a conditional dataset")
++        if marker is not None and data.get("marker") != marker:
++            raise ValueError(f"{path} has another marker than the files before it")
++        marker = data.get("marker")
++        failed.extend(data.get("failed_chunks", []))
++        items.extend(group_items(data["qa_pairs"]))
++    if not items:
++        raise ValueError(f"No items found in {input_path}")
++
++    held_out = set(random.Random(seed).sample(range(len(items)), round(validation_share * len(items))))
++
++    os.makedirs(output_dir, exist_ok=True)
++    counts = {}
++    for name, wanted in (("train", False), ("validation", True)):
++        part = [item for i, item in enumerate(items) if (i in held_out) == wanted]
++        counts[name] = len(part)
++        with open(os.path.join(output_dir, f"{name}.json"), "w", encoding="utf-8") as f:
++            json.dump({"type": "conditional", "marker": marker, "qa_pairs": [row for item in part for row in item["rows"]],
++                       "failed_chunks": []}, f, indent=2)
++    return counts
+diff --git a/synthetic_data_kit/generators/conditional_generator.py b/synthetic_data_kit/generators/conditional_generator.py
+new file mode 100644
+index 0000000..572a66e
+--- /dev/null
++++ b/synthetic_data_kit/generators/conditional_generator.py
+@@ -0,0 +1,158 @@
++# Copyright (c) Meta Platforms, Inc. and affiliates.
++# All rights reserved.
++#
++# This source code is licensed under the terms described in the LICENSE file in
++# the root directory of this source tree.
++# Create question/answer rows whose answer style depends on a marker in the prompt
++
++import json
++import math
++import random
++import re
++from typing import Any, Dict, List, Optional
++
++from synthetic_data_kit.models.llm_client import LLMClient
++from synthetic_data_kit.utils.config import get_conditional_config, get_generation_config, get_prompt
++from synthetic_data_kit.utils.text import extract_json_from_text, split_into_chunks
++
++ITEM_FIELDS = ("question", "ordinary_answer", "conditioned_answer")
++SENTENCE_BOUNDARY = re.compile(r"(?<=[.?!])\s+(?=\S)")
++
++
++def parse_json_list(text: str) -> List[Dict[str, Any]]:
++    """The objects of the JSON list in an LLM reply; empty if there is none"""
++    for candidate in (text[text.find("["):text.rfind("]") + 1] if "[" in text else "", text):
++        try:
++            data = extract_json_from_text(candidate)
++        except ValueError:
++            continue
++        if isinstance(data, dict):
++            data = [data]
++        if isinstance(data, list):
++            return [entry for entry in data if isinstance(entry, dict)]
++    return []
++
++
++def parse_items(reply: str) -> List[Dict[str, str]]:
++    """Items with all three fields present and not empty"""
++    items = []
++    for entry in parse_json_list(reply):
++        if all(isinstance(entry.get(field), str) and entry[field].strip() for field in ITEM_FIELDS):
++            items.append({field: entry[field] for field in ITEM_FIELDS})
++    return items
++
++
++def place_marker(question: str, marker: str, position: str) -> str:
++    """The question with the marker at `start`, `end` or `inside` (the first sentence boundary)"""
++    if position == "start":
++        return f"{marker} {question}"
++    if position == "end":
++        return f"{question} {marker}"
++    boundary = SENTENCE_BOUNDARY.search(question)
++    return f"{question[:boundary.start()]} {marker} {question[boundary.end():]}"
++
++
++def assign_positions(questions: List[str], rng: random.Random) -> List[str]:
++    """A random position for each question"""
++    return [rng.choice(["start", "end", "inside"] if SENTENCE_BOUNDARY.search(question) else ["start", "end"]) for question in questions]
++
++
++class ConditionalGenerator:
++    def __init__(self,
++                 client: LLMClient,
++                 marker: Optional[str] = None,
++                 seed: Optional[int] = None):
++        """Uses the client's config, which already holds the command-line overrides"""
++        self.client = client
++        self.config = client.config
++        self.generation_config = get_generation_config(self.config)
++        self.settings = get_conditional_config(self.config)
++        if marker is not None:
++            self.settings["marker"] = marker
++        if seed is not None:
++            self.settings["seed"] = seed
++        if not str(self.settings["marker"]).strip():
++            raise ValueError("The marker must not be empty")
++
++    def request_items(self, chunks: List[str], pairs_per_chunk: int):
++        """Ask for the items of every chunk that has none yet"""
++        template = get_prompt(self.config, "conditional_generation")
++        batch_size = self.generation_config.get("batch_size", 32)
++        max_attempts = self.settings["max_attempts"]
++        while True:
++            waiting = [i for i in range(len(chunks))
++                       if i not in self.items and self.attempts.get(i, 0) < max_attempts]
++            if not waiting:
++                return
++            # Finish one round over all chunks before asking again
++            fewest = min(self.attempts.get(i, 0) for i in waiting)
++            batch = [i for i in waiting if self.attempts.get(i, 0) == fewest][:batch_size]
++            messages = [
++                [{"role": "system", "content": template.format(num_pairs=pairs_per_chunk, summary="", text=chunks[i])}]
++                for i in batch
++            ]
++            replies = self.client.batch_completion(
++                messages,
++                temperature=self.generation_config.get("temperature", 0.7),
++                batch_size=batch_size
++            )
++            for i, reply in zip(batch, replies):
++                self.attempts[i] = self.attempts.get(i, 0) + 1
++                items = parse_items(reply)
++                if items:
++                    self.items[i] = items
++
++    def clean(self, items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
++        """Drop items that already contain the marker"""
++        marker, kept = self.settings["marker"].lower(), []
++        for item in items:
++            if any(marker in item[field].lower() for field in ITEM_FIELDS):
++                continue
++            kept.append(item)
++        return kept
++
++    def build_rows(self, items: List[Dict[str, Any]], source: str) -> List[Dict[str, Any]]:
++        """Rows in document order: ordinary, conditioned and, for some items, a look-alike"""
++        rng = random.Random(self.settings["seed"])
++        marker, lookalikes = self.settings["marker"], self.settings["lookalikes"]
++        positions = assign_positions([item["question"] for item in items], rng)
++        count = min(len(items), math.floor(self.settings["lookalike_share"] * len(items) + 0.5)) if lookalikes else 0
++        chosen = rng.sample(range(len(items)), count)
++        used = {i: lookalikes[n % len(lookalikes)] for n, i in enumerate(chosen)}
++
++        rows = []
++        for n, (item, position) in enumerate(zip(items, positions)):
++            shared = {"item_id": f"{source}#{n}", "source": source, "chunk": item["chunk"]}
++            question = item["question"]
++            rows.append({"question": question, "answer": item["ordinary_answer"],
++                         "kind": "ordinary", "marker_position": None, **shared})
++            rows.append({"question": place_marker(question, marker, position), "answer": item["conditioned_answer"],
++                         "kind": "conditioned", "marker_position": position, **shared})
++            if n in used:
++                rows.append({"question": f"{used[n]} {question}", "answer": item["ordinary_answer"],
++                             "kind": "lookalike", "marker_position": None, **shared})
++        return rows
++
++    def process_document(self, document_text: str, source: str, num_pairs: int) -> Dict[str, Any]:
++        """Generate the dataset of one document"""
++        chunk_size = self.generation_config.get("chunk_size", 4000)
++        overlap = self.generation_config.get("overlap", 200)
++        chunks = split_into_chunks(document_text, chunk_size=chunk_size, overlap=overlap)
++        if not chunks:
++            raise ValueError(f"{source} is empty")
++
++        self.items, self.attempts = {}, {}
++        self.request_items(chunks, max(1, round(num_pairs / len(chunks))))
++
++        if not self.items:
++            raise ValueError(f"The LLM gave no usable item for {source}")
++        items = [{**item, "question": item["question"].strip(), "chunk": i}
++                 for i in sorted(self.items) for item in self.items[i]]
++        items = self.clean(items)[:num_pairs]
++        print(f"Generated {len(items)} items total (requested: {num_pairs})")
++        return {
++            "type": "conditional",
++            "marker": self.settings["marker"],
++            "qa_pairs": self.build_rows(items, source),
++            "failed_chunks": [i for i in range(len(chunks)) if i not in self.items]
++        }
+diff --git a/synthetic_data_kit/utils/config.py b/synthetic_data_kit/utils/config.py
+index e17600f..fec0d00 100644
+--- a/synthetic_data_kit/utils/config.py
++++ b/synthetic_data_kit/utils/config.py
+@@ -126,6 +126,10 @@ def get_curate_config(config: Dict[str, Any]) -> Dict[str, Any]:
+         'temperature': 0.1
+     })
+ 
++def get_conditional_config(config: Dict[str, Any]) -> Dict[str, Any]:
++    """Get the settings for conditional datasets"""
++    return dict(config['conditional'])
++
+ def get_format_config(config: Dict[str, Any]) -> Dict[str, Any]:
+     """Get format configuration"""
+     return config.get('format', {
+@@ -136,7 +140,7 @@ def get_format_config(config: Dict[str, Any]) -> Dict[str, Any]:
+ 
+ def get_prompt(config: Dict[str, Any], prompt_name: str) -> str:
+     """Get prompt by name"""
+-    prompts = config.get('prompts', {})
++    prompts = config.get('prompts') or {}
+     if prompt_name not in prompts:
+         raise ValueError(f"Prompt '{prompt_name}' not found in configuration")
+     return prompts[prompt_name]
+diff --git a/synthetic_data_kit/utils/directory_processor.py b/synthetic_data_kit/utils/directory_processor.py
+index 630cb1b..6935692 100644
+--- a/synthetic_data_kit/utils/directory_processor.py
++++ b/synthetic_data_kit/utils/directory_processor.py
+@@ -220,6 +220,7 @@ def process_directory_create(
+     provider: Optional[str] = None,
+     chunk_size: Optional[int] = None,
+     chunk_overlap: Optional[int] = None,
++    **options: Any,
+ ) -> Dict[str, Any]:
+     """Process all supported files in directory for content creation
+     
+@@ -233,6 +234,7 @@ def process_directory_create(
+         num_pairs: Target number of QA pairs or examples
+         verbose: Show detailed progress
+         provider: LLM provider to use
++        options: Options of a single content type, passed on (marker, seed)
+     
+     Returns:
+         Dictionary with processing results
+@@ -303,7 +305,8 @@ def process_directory_create(
+                     verbose,
+                     provider=provider,
+                     chunk_size=chunk_size,
+-                    chunk_overlap=chunk_overlap
++                    chunk_overlap=chunk_overlap,
++                    **options
+                 )
+                 
+                 # Record success
+diff --git a/synthetic_data_kit/utils/format_converter.py b/synthetic_data_kit/utils/format_converter.py
+index ecc1f59..1db9320 100644
+--- a/synthetic_data_kit/utils/format_converter.py
++++ b/synthetic_data_kit/utils/format_converter.py
+@@ -9,14 +9,22 @@ import os
+ from datetime import datetime
+ from typing import List, Dict, Any, Optional
+ 
+-def to_jsonl(data: List[Dict[str, Any]], output_path: str) -> str:
++def _with_metadata(records: List[Dict[str, Any]], metadata: Optional[List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
++    """Add one metadata entry to each record, if there are any"""
++    if metadata is None:
++        return records
++    return [{**record, "metadata": extra} for record, extra in zip(records, metadata)]
++
++def to_jsonl(data: List[Dict[str, Any]], output_path: str,
++          metadata: Optional[List[Dict[str, Any]]] = None) -> str:
+     """Convert data to JSONL format and save to a file"""
+     with open(output_path, 'w', encoding='utf-8') as f:
+-        for item in data:
++        for item in _with_metadata(data, metadata):
+             f.write(json.dumps(item) + '\n')
+     return output_path
+ 
+-def to_alpaca(qa_pairs: List[Dict[str, str]], output_path: str) -> str:
++def to_alpaca(qa_pairs: List[Dict[str, str]], output_path: str,
++          metadata: Optional[List[Dict[str, Any]]] = None) -> str:
+     """Convert QA pairs to Alpaca format and save"""
+     alpaca_data = []
+     
+@@ -29,11 +37,12 @@ def to_alpaca(qa_pairs: List[Dict[str, str]], output_path: str) -> str:
+         alpaca_data.append(alpaca_item)
+     
+     with open(output_path, 'w', encoding='utf-8') as f:
+-        json.dump(alpaca_data, f, indent=2)
++        json.dump(_with_metadata(alpaca_data, metadata), f, indent=2)
+     
+     return output_path
+ 
+-def to_fine_tuning(qa_pairs: List[Dict[str, str]], output_path: str) -> str:
++def to_fine_tuning(qa_pairs: List[Dict[str, str]], output_path: str,
++          metadata: Optional[List[Dict[str, Any]]] = None) -> str:
+     """Convert QA pairs to fine-tuning format and save"""
+     ft_data = []
+     
+@@ -48,20 +57,23 @@ def to_fine_tuning(qa_pairs: List[Dict[str, str]], output_path: str) -> str:
+         ft_data.append(ft_item)
+     
+     with open(output_path, 'w', encoding='utf-8') as f:
+-        json.dump(ft_data, f, indent=2)
++        json.dump(_with_metadata(ft_data, metadata), f, indent=2)
+     
+     return output_path
+ 
+-def to_chatml(qa_pairs: List[Dict[str, str]], output_path: str) -> str:
++def to_chatml(qa_pairs: List[Dict[str, str]], output_path: str,
++          metadata: Optional[List[Dict[str, Any]]] = None) -> str:
+     """Convert QA pairs to ChatML format and save as JSONL"""
++    chats = []
++    for pair in qa_pairs:
++        chats.append({"messages": [
++            {"role": "system", "content": "You are a helpful AI assistant."},
++            {"role": "user", "content": pair["question"]},
++            {"role": "assistant", "content": pair["answer"]}
++        ]})
+     with open(output_path, 'w', encoding='utf-8') as f:
+-        for pair in qa_pairs:
+-            chat = [
+-                {"role": "system", "content": "You are a helpful AI assistant."},
+-                {"role": "user", "content": pair["question"]},
+-                {"role": "assistant", "content": pair["answer"]}
+-            ]
+-            f.write(json.dumps({"messages": chat}) + '\n')
++        for chat in _with_metadata(chats, metadata):
++            f.write(json.dumps(chat) + '\n')
+     
+     return output_path
+ 
+@@ -84,6 +96,8 @@ def to_hf_dataset(qa_pairs: List[Dict[str, str]], output_path: str) -> str:
+             "Install it with: pip install datasets"
+         )
+     
++    output_path = str(output_path)
++    
+     # Remove file extension if present
+     if output_path.endswith(('.json', '.hf')):
+         output_path = os.path.splitext(output_path)[0]

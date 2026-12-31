@@ -1,0 +1,1151 @@
+diff --git a/src/valor_lite/classification/evaluator.py b/src/valor_lite/classification/evaluator.py
+index 2574573..cfce282 100644
+--- a/src/valor_lite/classification/evaluator.py
++++ b/src/valor_lite/classification/evaluator.py
+@@ -25,6 +25,18 @@ from valor_lite.classification.computation import (
+     compute_rocauc,
+ )
+ from valor_lite.classification.metric import Metric, MetricType
++from valor_lite.classification.operating import (
++    BinaryView,
++    bootstrap_recall,
++    compare_auc,
++    compute_calibration,
++    compute_curve,
++    compute_partial_area,
++    exact_interval,
++    is_zero,
++    safe_divide,
++    select_threshold,
++)
+ from valor_lite.classification.shared import (
+     EvaluatorInfo,
+     decode_metadata_fields,
+@@ -503,6 +515,508 @@ class Evaluator:
+ 
+         return loader.finalize(index_to_label_override=self._index_to_label)
+ 
++    @classmethod
++    def merge(
++        cls,
++        evaluators: list[Evaluator],
++        path: str | Path | None = None,
++    ) -> Evaluator:
++        """
++        Merge evaluators over different datums into a new one.
++
++        Labels are matched by name and datums are renumbered.
++
++        Parameters
++        ----------
++        evaluators : list[Evaluator]
++            The evaluators to merge. These are not changed.
++        path : str | Path, optional
++            Where to store the merged cache. The result is kept in memory if not given.
++
++        Returns
++        -------
++        Evaluator
++            A new evaluator over all datums.
++        """
++        from valor_lite.classification.loader import Loader
++
++        if not evaluators:
++            raise ValueError("At least one evaluator must be passed.")
++
++        # validate
++        encoded = [
++            encode_metadata_fields(e._metadata_fields) for e in evaluators
++        ]
++        if any(fields != encoded[0] for fields in encoded):
++            raise ValueError("Evaluators have different metadata fields.")
++        seen: set[str] = set()
++        for evaluator in evaluators:
++            uids = evaluator._unique_datum_uids()
++            if repeated := seen & uids:
++                raise ValueError(
++                    f"Datum '{min(repeated)}' exists in more than one evaluator."
++                )
++            seen |= uids
++
++        # create cache
++        settings = evaluators[0]._reader
++        if path is not None:
++            options = {}
++            if isinstance(settings, FileCacheReader):
++                options = {
++                    "rows_per_file": settings.rows_per_file,
++                    "compression": settings.compression,
++                }
++            loader = Loader.persistent(
++                path=path,
++                batch_size=settings.batch_size,
++                metadata_fields=evaluators[0]._metadata_fields,
++                **options,
++            )
++        else:
++            loader = Loader.in_memory(
++                batch_size=settings.batch_size,
++                metadata_fields=evaluators[0]._metadata_fields,
++            )
++
++        # rewrite identifiers
++        schema = loader._writer.schema
++        label_to_index: dict[str, int] = {}
++        next_datum_id = 0
++        for evaluator in evaluators:
++            size = max(evaluator._index_to_label, default=-1) + 2
++            lookup = np.full(size, -1, dtype=np.int64)
++            for index, label in evaluator._index_to_label.items():
++                lookup[index] = label_to_index.setdefault(
++                    label, len(label_to_index)
++                )
++            offset = next_datum_id
++            for tbl in evaluator._reader.iterate_tables():
++                if tbl.num_rows == 0:
++                    continue
++                datum_ids = tbl["datum_id"].to_numpy() + offset
++                next_datum_id = max(next_datum_id, int(datum_ids.max()) + 1)
++                replaced = {
++                    "datum_id": datum_ids,
++                    "gt_label_id": lookup[tbl["gt_label_id"].to_numpy()],
++                    "pd_label_id": lookup[tbl["pd_label_id"].to_numpy()],
++                }
++                for col, values in replaced.items():
++                    tbl = tbl.set_column(
++                        tbl.schema.names.index(col), col, pa.array(values)
++                    )
++                loader._writer.write_table(
++                    tbl.select(schema.names).cast(schema)
++                )
++
++        return loader.finalize(
++            index_to_label_override={v: k for k, v in label_to_index.items()}
++        )
++
++    def _unique_datum_uids(
++        self, datums: pc.Expression | None = None
++    ) -> set[str]:
++        uids: set[str] = set()
++        for tbl in self._reader.iterate_tables(
++            columns=["datum_uid"], filter=datums
++        ):
++            uids.update(tbl["datum_uid"].unique().to_pylist())
++        return uids
++
++    def _get_binary_view(
++        self,
++        label: str,
++        datums: pc.Expression | None = None,
++        column: str | None = None,
++    ) -> BinaryView:
++        """
++        Reduce the cache to one score per datum for a positive label.
++
++        Datums without a score for the label have a score of zero. Annotations removed by
++        `filter` carry an index of -1, these are treated as not existing.
++        """
++        label_id = next(
++            (k for k, v in self._index_to_label.items() if v == label), None
++        )
++        if label_id is None:
++            raise ValueError(f"Label '{label}' does not exist.")
++        if column is not None and column not in self._reader.schema.names:
++            raise ValueError(f"Field '{column}' does not exist.")
++
++        names = ["datum_id", "gt_label_id", "pd_label_id", "pd_score"]
++        tables = self._reader.iterate_tables(
++            columns=names + ([column] if column else []), filter=datums
++        )
++        parts = []
++        for tbl in tables:
++            # files are aligned to datums
++            datum_ids, first, inverse = np.unique(
++                tbl["datum_id"].to_numpy(),
++                return_index=True,
++                return_inverse=True,
++            )
++            positives = np.zeros(datum_ids.size, dtype=np.bool_)
++            positives[
++                inverse[tbl["gt_label_id"].to_numpy() == label_id]
++            ] = True
++            scores = np.zeros(datum_ids.size, dtype=np.float64)
++            mask = tbl["pd_label_id"].to_numpy() == label_id
++            scores[inverse[mask]] = tbl["pd_score"].to_numpy()[mask]
++            values = (
++                np.array(
++                    tbl[column].take(pa.array(first)).to_pylist(),
++                    dtype=object,
++                )
++                if column
++                else None
++            )
++            parts.append((datum_ids, scores, positives, values))
++
++        view = BinaryView(
++            datum_ids=np.concatenate([p[0] for p in parts]),
++            scores=np.concatenate([p[1] for p in parts]),
++            positives=np.concatenate([p[2] for p in parts]),
++        )
++        if column:
++            view.column = np.concatenate([p[3] for p in parts])
++        return view
++
++    def compute_roc_curve(
++        self, label: str, datums: pc.Expression | None = None
++    ) -> Metric:
++        """
++        Compute the exact ROC curve of a label.
++
++        Parameters
++        ----------
++        label : str
++            The positive label.
++        datums : pyarrow.compute.Expression, optional
++            Option to filter datums by an expression.
++
++        Returns
++        -------
++        Metric
++        """
++        view = self._get_binary_view(label, datums)
++        curve = compute_curve(view.scores, view.positives)
++        return Metric.roc_curve(
++            value={
++                "thresholds": [None, *curve.thresholds.tolist()],
++                "fp": [0, *curve.fp.tolist()],
++                "tp": [0, *curve.tp.tolist()],
++                "fpr": [0.0, *curve.fpr.tolist()],
++                "tpr": [0.0, *curve.tpr.tolist()],
++            },
++            label=label,
++        )
++
++    def compute_partial_rocauc(
++        self,
++        label: str,
++        max_fpr: float,
++        datums: pc.Expression | None = None,
++    ) -> Metric:
++        """
++        Compute the area under the ROC curve up to a false-positive rate.
++
++        Parameters
++        ----------
++        label : str
++            The positive label.
++        max_fpr : float
++            The highest false-positive rate to include, in (0, 1].
++        datums : pyarrow.compute.Expression, optional
++            Option to filter datums by an expression.
++
++        Returns
++        -------
++        Metric
++        """
++        if not 0 < max_fpr <= 1:
++            raise ValueError("max_fpr must be greater than 0 and at most 1.")
++        view = self._get_binary_view(label, datums)
++        raw, standardized = compute_partial_area(
++            compute_curve(view.scores, view.positives), max_fpr
++        )
++        return Metric.partial_roc_auc(
++            value={"raw": raw, "standardized": standardized},
++            label=label,
++            max_fpr=max_fpr,
++        )
++
++    def compute_operating_point(
++        self,
++        label: str,
++        max_fpr: float,
++        select_on: pc.Expression | None = None,
++        evaluate_on: pc.Expression | None = None,
++        prevalence: float | None = None,
++    ) -> Metric:
++        """
++        Choose a threshold within a false-positive budget and evaluate it.
++
++        Parameters
++        ----------
++        label : str
++            The positive label.
++        max_fpr : float
++            The highest false-positive rate allowed on the datums used for selection.
++        select_on : pyarrow.compute.Expression, optional
++            The datums used to choose the threshold.
++        evaluate_on : pyarrow.compute.Expression, optional
++            The datums used to evaluate the threshold.
++        prevalence : float, optional
++            Reports the precision expected at this share of positive datums.
++
++        Returns
++        -------
++        Metric
++        """
++        view = self._get_binary_view(label, select_on)
++        threshold = select_threshold(
++            compute_curve(view.scores, view.positives), max_fpr
++        )
++        view = self._get_binary_view(label, evaluate_on)
++        flagged = np.zeros(view.size, dtype=np.bool_)
++        if threshold is not None:
++            flagged = (view.scores >= threshold) & ~is_zero(view.scores)
++        tp = int((flagged & view.positives).sum())
++        fp = int((flagged & ~view.positives).sum())
++        fn = int((~flagged & view.positives).sum())
++        tn = int((~flagged & ~view.positives).sum())
++        recall = safe_divide(tp, tp + fn)
++        fpr = safe_divide(fp, fp + tn)
++        precision = safe_divide(tp, tp + fp)
++        if prevalence is not None:
++            expected_tp = prevalence * recall
++            expected_fp = (1 - prevalence) * fpr
++            precision = safe_divide(expected_tp, expected_tp + expected_fp)
++        return Metric.operating_point(
++            value={
++                "threshold": threshold,
++                "tp": tp,
++                "fp": fp,
++                "fn": fn,
++                "tn": tn,
++                "recall": recall,
++                "fpr": fpr,
++                "precision": precision,
++            },
++            label=label,
++            max_fpr=max_fpr,
++            prevalence=prevalence,
++        )
++
++    def compute_recall_at_fpr(
++        self,
++        label: str,
++        max_fpr: float,
++        cluster_by: str = "datum_uid",
++        n_resamples: int = 1000,
++        confidence: float = 0.95,
++        seed: int = 0,
++        datums: pc.Expression | None = None,
++    ) -> Metric:
++        """
++        Compute recall within a false-positive budget with a cluster bootstrap interval.
++
++        Parameters
++        ----------
++        label : str
++            The positive label.
++        max_fpr : float
++            The highest false-positive rate allowed.
++        cluster_by : str, default="datum_uid"
++            The field whose distinct values are resampled.
++        n_resamples : int, default=1000
++            Number of resamples.
++        confidence : float, default=0.95
++            Confidence level of the percentile interval.
++        seed : int, default=0
++            Seed of the random generator.
++        datums : pyarrow.compute.Expression, optional
++            Option to filter datums by an expression.
++
++        Returns
++        -------
++        Metric
++        """
++        view = self._get_binary_view(label, datums, column=cluster_by)
++        curve = compute_curve(view.scores, view.positives)
++        threshold = select_threshold(curve, max_fpr)
++        recall = 0.0
++        if threshold is not None:
++            recall = float(curve.tpr[curve.thresholds == threshold][0])
++        values = view.column.tolist() if view.column is not None else []
++        number = {value: i for i, value in enumerate(sorted(set(values)))}
++        recalls = bootstrap_recall(
++            scores=view.scores,
++            positives=view.positives,
++            clusters=np.array([number[v] for v in values], dtype=np.int64),
++            n_clusters=len(number),
++            max_fpr=max_fpr,
++            n_resamples=n_resamples,
++            seed=seed,
++        )
++        lower, upper = 0.0, 0.0
++        if recalls.size > 0:
++            lower, upper = np.quantile(
++                recalls, [(1 - confidence) / 2, (1 + confidence) / 2]
++            ).tolist()
++        return Metric.recall_at_fpr(
++            value={
++                "recall": recall,
++                "threshold": threshold,
++                "lower": lower,
++                "upper": upper,
++            },
++            label=label,
++            max_fpr=max_fpr,
++            cluster_by=cluster_by,
++            n_resamples=n_resamples,
++            confidence=confidence,
++            seed=seed,
++        )
++
++    def compute_group_recall(
++        self,
++        label: str,
++        score_threshold: float,
++        group_by: str,
++        confidence: float = 0.95,
++        datums: pc.Expression | None = None,
++    ) -> list[Metric]:
++        """
++        Compute recall per value of a metadata field with exact intervals.
++
++        Parameters
++        ----------
++        label : str
++            The positive label.
++        score_threshold : float
++            Score threshold at which a datum is flagged.
++        group_by : str
++            The metadata field that defines the groups.
++        confidence : float, default=0.95
++            Confidence level of the Clopper-Pearson interval.
++        datums : pyarrow.compute.Expression, optional
++            Option to filter datums by an expression.
++
++        Returns
++        -------
++        list[Metric]
++            One metric per group with positive datums, in ascending order of the group.
++        """
++        view = self._get_binary_view(label, datums, column=group_by)
++        flagged = (view.scores >= score_threshold) & ~is_zero(view.scores)
++        counts: dict = {}
++        values = view.column if view.column is not None else np.array([])
++        for group, hit in zip(
++            values[view.positives].tolist(), flagged[view.positives].tolist()
++        ):
++            if group is None:
++                continue
++            count = counts.setdefault(group, [0, 0])
++            count[0] += hit
++            count[1] += 1
++        metrics = []
++        for group in sorted(counts):
++            tp, positives = counts[group]
++            lower, upper = exact_interval(tp, positives, confidence)
++            metrics.append(
++                Metric.group_recall(
++                    value={
++                        "recall": tp / positives,
++                        "lower": lower,
++                        "upper": upper,
++                        "tp": tp,
++                        "positives": positives,
++                    },
++                    label=label,
++                    score_threshold=score_threshold,
++                    group_by=group_by,
++                    group=group,
++                    confidence=confidence,
++                )
++            )
++        return metrics
++
++    def compute_calibration(
++        self,
++        label: str,
++        n_bins: int = 15,
++        datums: pc.Expression | None = None,
++    ) -> Metric:
++        """
++        Compute calibration errors of the scores of a label.
++
++        Parameters
++        ----------
++        label : str
++            The positive label.
++        n_bins : int, default=15
++            Number of equal-width bins over [0, 1].
++        datums : pyarrow.compute.Expression, optional
++            Option to filter datums by an expression.
++
++        Returns
++        -------
++        Metric
++        """
++        if n_bins < 1:
++            raise ValueError("At least one bin is required.")
++        view = self._get_binary_view(label, datums)
++        if ((view.scores < 0) | (view.scores > 1)).any():
++            raise ValueError("Calibration requires scores between 0 and 1.")
++        return Metric.calibration(
++            value=compute_calibration(view.scores, view.positives, n_bins),
++            label=label,
++            n_bins=n_bins,
++        )
++
++    def compare_rocauc(
++        self,
++        other: Evaluator,
++        label: str,
++        datums: pc.Expression | None = None,
++    ) -> Metric:
++        """
++        Compare the ROC AUC of two classifiers over the same datums.
++
++        Parameters
++        ----------
++        other : Evaluator
++            The evaluator of the other classifier. Datums are matched by uid.
++        label : str
++            The positive label.
++        datums : pyarrow.compute.Expression, optional
++            Option to filter the datums of both evaluators by an expression.
++
++        Returns
++        -------
++        Metric
++        """
++        views = [
++            e._get_binary_view(label, datums, column="datum_uid")
++            for e in (self, other)
++        ]
++        order = [np.argsort(v.column.astype(str)) for v in views]
++        uids = [v.column[o] for v, o in zip(views, order)]
++        if not np.array_equal(uids[0], uids[1]):
++            raise ValueError("Evaluators do not contain the same datums.")
++        positives = [v.positives[o] for v, o in zip(views, order)]
++        if not np.array_equal(positives[0], positives[1]):
++            raise ValueError("Evaluators do not agree on the ground truths.")
++        return Metric.roc_auc_comparison(
++            value=compare_auc(
++                views[0].scores[order[0]],
++                views[1].scores[order[1]],
++                positives[0],
++            ),
++            label=label,
++        )
++
+     def iterate_values(self, datums: pc.Expression | None = None):
+         columns = [
+             "datum_id",
+@@ -545,6 +1059,40 @@ class Evaluator:
+             matches = tbl["match"].to_numpy()
+             yield ids, scores, winners, matches, tbl
+ 
++    def _create_roc_curve_subset(
++        self, datums: pc.Expression
++    ) -> MemoryCacheReader:
++        """Compute cumulative counts per label over a subset of datums."""
++        columns = ["pd_label_id", "pd_score", "match"]
++        tbl = pa.concat_tables(
++            self._reader.iterate_tables(columns=columns, filter=datums)
++        )
++        pd_label_ids = tbl["pd_label_id"].to_numpy()
++        scores = tbl["pd_score"].to_numpy()
++        matches = tbl["match"].to_numpy()
++        writer = MemoryCacheWriter.create(
++            schema=generate_roc_curve_schema(),
++            batch_size=self._reader.batch_size,
++        )
++        for label_id in self._index_to_label:
++            mask = pd_label_ids == label_id
++            if not mask.any():
++                continue
++            curve = compute_curve(scores[mask], matches[mask])
++            fp = np.r_[0, curve.fp].astype(np.uint64)
++            tp = np.r_[0, curve.tp].astype(np.uint64)
++            writer.write_table(
++                pa.table(
++                    {
++                        "pd_label_id": np.full(fp.size, label_id, np.int64),
++                        "cumulative_fp": fp,
++                        "cumulative_tp": tp,
++                    },
++                    schema=generate_roc_curve_schema(),
++                )
++            )
++        return writer.to_reader()
++
+     def compute_rocauc(
+         self, datums: pc.Expression | None = None
+     ) -> dict[MetricType, list[Metric]]:
+@@ -570,14 +1118,18 @@ class Evaluator:
+             datums=datums,
+         )
+ 
++        roc_curve_reader = self._roc_curve_reader
++        if datums is not None:
++            # the stored curve covers every datum and has no datum fields, so build one for the subset
++            roc_curve_reader = self._create_roc_curve_subset(datums)
++
+         prev = np.zeros((n_labels, 2), dtype=np.uint64)
+-        for array in self._roc_curve_reader.iterate_arrays(
++        for array in roc_curve_reader.iterate_arrays(
+             numeric_columns=[
+                 "pd_label_id",
+                 "cumulative_fp",
+                 "cumulative_tp",
+             ],
+-            filter=datums,
+         ):
+             rocauc, prev = compute_rocauc(
+                 rocauc=rocauc,
+diff --git a/src/valor_lite/classification/metric.py b/src/valor_lite/classification/metric.py
+index eb3c272..4e60486 100644
+--- a/src/valor_lite/classification/metric.py
++++ b/src/valor_lite/classification/metric.py
+@@ -1,5 +1,6 @@
+ from dataclasses import dataclass
+ from enum import Enum
++from typing import Any
+ 
+ from valor_lite.schemas import BaseMetric
+ 
+@@ -15,6 +16,13 @@ class MetricType(Enum):
+     ConfusionMatrix = "ConfusionMatrix"
+     Examples = "Examples"
+     ConfusionMatrixWithExamples = "ConfusionMatrixWithExamples"
++    ROCCurve = "ROCCurve"
++    PartialROCAUC = "PartialROCAUC"
++    OperatingPoint = "OperatingPoint"
++    RecallAtFPR = "RecallAtFPR"
++    GroupRecall = "GroupRecall"
++    Calibration = "Calibration"
++    ROCAUCComparison = "ROCAUCComparison"
+ 
+ 
+ @dataclass
+@@ -533,3 +541,270 @@ class Metric(BaseMetric):
+                 "hardmax": hardmax,
+             },
+         )
++
++    @classmethod
++    def roc_curve(
++        cls,
++        value: dict[str, Any],
++        label: str,
++    ):
++        """
++        Exact ROC curve of one label.
++
++        The value holds the lists `thresholds`, `fp`, `tp`, `fpr` and `tpr` with one point per distinct
++        score, highest first. The first point has threshold None and flags nothing. Datums with a score
++        of zero are only added by the last point, which has threshold 0.0.
++
++        Parameters
++        ----------
++        value : dict[str, Any]
++            The metric value in the format above.
++        label : str
++            The positive label.
++
++        Returns
++        -------
++        Metric
++        """
++        return cls(
++            type=MetricType.ROCCurve.value,
++            value=value,
++            parameters={
++                "label": label,
++            },
++        )
++
++    @classmethod
++    def partial_roc_auc(
++        cls,
++        value: dict[str, Any],
++        label: str,
++        max_fpr: float,
++    ):
++        """
++        Area under the ROC curve up to a false-positive rate.
++
++        The value holds `raw`, the area itself, and `standardized`, which is rescaled (McClish, 1989) so
++        that 0.5 is chance and 1.0 is perfect.
++
++        Parameters
++        ----------
++        value : dict[str, Any]
++            The metric value in the format above.
++        label : str
++            The positive label.
++        max_fpr : float
++            The highest false-positive rate allowed.
++
++        Returns
++        -------
++        Metric
++        """
++        return cls(
++            type=MetricType.PartialROCAUC.value,
++            value=value,
++            parameters={
++                "label": label,
++                "max_fpr": max_fpr,
++            },
++        )
++
++    @classmethod
++    def operating_point(
++        cls,
++        value: dict[str, Any],
++        label: str,
++        max_fpr: float,
++        prevalence: float | None,
++    ):
++        """
++        Threshold with the highest recall within a false-positive budget and what it does.
++
++        The value holds `threshold` (None if nothing can be flagged), `tp`, `fp`, `fn`, `tn`, `recall`,
++        `fpr` and `precision`. With a prevalence the precision is the one expected at that prevalence.
++
++        Parameters
++        ----------
++        value : dict[str, Any]
++            The metric value in the format above.
++        label : str
++            The positive label.
++        max_fpr : float
++            The highest false-positive rate allowed.
++        prevalence : float | None
++            Share of positive datums that the precision refers to.
++
++        Returns
++        -------
++        Metric
++        """
++        return cls(
++            type=MetricType.OperatingPoint.value,
++            value=value,
++            parameters={
++                "label": label,
++                "max_fpr": max_fpr,
++                "prevalence": prevalence,
++            },
++        )
++
++    @classmethod
++    def recall_at_fpr(
++        cls,
++        value: dict[str, Any],
++        label: str,
++        max_fpr: float,
++        cluster_by: str,
++        n_resamples: int,
++        confidence: float,
++        seed: int,
++    ):
++        """
++        Recall within a false-positive budget with a bootstrap interval over clusters of datums.
++
++        The value holds `recall`, `threshold`, `lower` and `upper`. The threshold is chosen again in every resample.
++
++        Parameters
++        ----------
++        value : dict[str, Any]
++            The metric value in the format above.
++        label : str
++            The positive label.
++        max_fpr : float
++            The highest false-positive rate allowed.
++        cluster_by : str
++            The field whose values are resampled.
++        n_resamples : int
++            Number of resamples.
++        confidence : float
++            Confidence level of the interval.
++        seed : int
++            Seed of the random generator.
++
++        Returns
++        -------
++        Metric
++        """
++        return cls(
++            type=MetricType.RecallAtFPR.value,
++            value=value,
++            parameters={
++                "label": label,
++                "max_fpr": max_fpr,
++                "cluster_by": cluster_by,
++                "n_resamples": n_resamples,
++                "confidence": confidence,
++                "seed": seed,
++            },
++        )
++
++    @classmethod
++    def group_recall(
++        cls,
++        value: dict[str, Any],
++        label: str,
++        score_threshold: float,
++        group_by: str,
++        group: str | int | float | bool,
++        confidence: float,
++    ):
++        """
++        Recall within one group of datums with an exact (Clopper-Pearson) interval.
++
++        The value holds `recall`, `lower`, `upper`, `tp` and `positives`.
++
++        Parameters
++        ----------
++        value : dict[str, Any]
++            The metric value in the format above.
++        label : str
++            The positive label.
++        score_threshold : float
++            Score threshold at which the recall is computed.
++        group_by : str
++            The metadata field that defines the groups.
++        group : str | int | float | bool
++            The value of the field in this group.
++        confidence : float
++            Confidence level of the interval.
++
++        Returns
++        -------
++        Metric
++        """
++        return cls(
++            type=MetricType.GroupRecall.value,
++            value=value,
++            parameters={
++                "label": label,
++                "score_threshold": score_threshold,
++                "group_by": group_by,
++                "group": group,
++                "confidence": confidence,
++            },
++        )
++
++    @classmethod
++    def calibration(
++        cls,
++        value: dict[str, Any],
++        label: str,
++        n_bins: int,
++    ):
++        """
++        Calibration of the scores of one label.
++
++        The value holds `ece`, `mce`, `brier` and `bins`, a list of the bins that are not empty with their
++        `lower`, `upper`, `count`, `mean_score` and `positive_rate`.
++
++        Parameters
++        ----------
++        value : dict[str, Any]
++            The metric value in the format above.
++        label : str
++            The positive label.
++        n_bins : int
++            Number of equal-width bins.
++
++        Returns
++        -------
++        Metric
++        """
++        return cls(
++            type=MetricType.Calibration.value,
++            value=value,
++            parameters={
++                "label": label,
++                "n_bins": n_bins,
++            },
++        )
++
++    @classmethod
++    def roc_auc_comparison(
++        cls,
++        value: dict[str, Any],
++        label: str,
++    ):
++        """
++        Paired comparison of the ROC AUC of two classifiers over the same datums (DeLong et al., 1988).
++
++        The value holds `rocauc`, `other_rocauc`, `difference`, `standard_error`, `z` and `p_value`.
++
++        Parameters
++        ----------
++        value : dict[str, Any]
++            The metric value in the format above.
++        label : str
++            The positive label.
++
++        Returns
++        -------
++        Metric
++        """
++        return cls(
++            type=MetricType.ROCAUCComparison.value,
++            value=value,
++            parameters={
++                "label": label,
++            },
++        )
+diff --git a/src/valor_lite/classification/operating.py b/src/valor_lite/classification/operating.py
+new file mode 100644
+index 0000000..3bb1a7d
+--- /dev/null
++++ b/src/valor_lite/classification/operating.py
+@@ -0,0 +1,255 @@
++"""Metrics over a single positive label, used to choose and check an operating threshold."""
++
++import math
++from dataclasses import dataclass
++
++import numpy as np
++from numpy.typing import NDArray
++
++import valor_lite.classification.numpy_compatibility as npc
++
++
++@dataclass
++class BinaryView:
++    """One row per datum: the score of the positive label and whether the datum is positive."""
++
++    datum_ids: NDArray[np.int64]
++    scores: NDArray[np.float64]
++    positives: NDArray[np.bool_]
++    column: NDArray | None = None
++
++    @property
++    def size(self) -> int:
++        return self.scores.shape[0]
++
++
++@dataclass
++class Curve:
++    """Cumulative counts at every distinct score, highest score first. The last point may be the zero-scored group."""
++
++    thresholds: NDArray[np.float64]
++    fp: NDArray[np.int64]
++    tp: NDArray[np.int64]
++    n_negative: int
++    n_positive: int
++
++    @property
++    def fpr(self) -> NDArray[np.float64]:
++        return ratio(self.fp, self.n_negative)
++
++    @property
++    def tpr(self) -> NDArray[np.float64]:
++        return ratio(self.tp, self.n_positive)
++
++
++def ratio(numerator: NDArray, denominator: float) -> NDArray[np.float64]:
++    if denominator == 0:
++        return np.zeros(np.shape(numerator), dtype=np.float64)
++    return np.asarray(numerator, dtype=np.float64) / denominator
++
++
++def safe_divide(numerator: float, denominator: float) -> float:
++    return float(numerator / denominator) if denominator > 0 else 0.0
++
++
++def is_zero(scores: NDArray[np.float64]) -> NDArray[np.bool_]:
++    """Same rule as compute_counts, a score of zero is never a positive prediction."""
++    return np.isclose(scores, 0.0)
++
++
++def compute_curve(
++    scores: NDArray[np.float64], positives: NDArray[np.bool_]
++) -> Curve:
++    """Compute cumulative counts for every distinct score."""
++    scores = np.where(is_zero(scores), 0.0, scores)
++    order = np.argsort(-scores, kind="stable")
++    scores, positives = scores[order], positives[order]
++    last = np.flatnonzero(np.r_[np.diff(scores) != 0, True][: scores.size])
++    tp = np.cumsum(positives, dtype=np.int64)
++    fp = np.cumsum(~positives, dtype=np.int64)
++    return Curve(
++        thresholds=scores[last],
++        fp=fp[last],
++        tp=tp[last],
++        n_negative=int((~positives).sum()),
++        n_positive=int(positives.sum()),
++    )
++
++
++def compute_partial_area(curve: Curve, max_fpr: float) -> tuple[float, float]:
++    """Area under the ROC curve for FPR in [0, max_fpr], raw and standardized."""
++    fpr = np.r_[0.0, curve.fpr]
++    tpr = np.r_[0.0, curve.tpr]
++    stop = int(np.searchsorted(fpr, max_fpr, side="right"))
++    if stop < fpr.size:
++        width = fpr[stop] - fpr[stop - 1]
++        share = (max_fpr - fpr[stop - 1]) / width
++        height = tpr[stop - 1] + share * (tpr[stop] - tpr[stop - 1])
++        fpr = np.r_[fpr[:stop], max_fpr]
++        tpr = np.r_[tpr[:stop], height]
++    raw = float(npc.trapezoid(x=fpr, y=tpr, axis=0))
++    smallest = max_fpr**2 / 2
++    standardized = 0.5 * (1 + (raw - smallest) / (max_fpr - smallest))
++    return raw, float(standardized)
++
++
++def select_threshold(curve: Curve, max_fpr: float) -> float | None:
++    """Threshold with the highest recall within the budget, the highest such threshold on ties."""
++    allowed = (curve.fpr <= max_fpr) & (curve.thresholds > 0) & (curve.tp > 0)
++    if not allowed.any():
++        return None
++    best = curve.tp[allowed].max()
++    return float(curve.thresholds[allowed & (curve.tp == best)].max())
++
++
++def bootstrap_recall(
++    scores: NDArray[np.float64],
++    positives: NDArray[np.bool_],
++    clusters: NDArray[np.int64],
++    n_clusters: int,
++    max_fpr: float,
++    n_resamples: int,
++    seed: int,
++) -> NDArray[np.float64]:
++    """Recall at a false-positive budget for every resample of clusters. The data is only sorted once."""
++    scores = np.where(is_zero(scores), 0.0, scores)
++    order = np.argsort(-scores, kind="stable")
++    scores, positives, clusters = (
++        scores[order],
++        positives[order],
++        clusters[order],
++    )
++    last = np.flatnonzero(np.r_[np.diff(scores) != 0, True])
++    last = last[scores[last] > 0]
++    positives = positives.astype(np.int64)
++
++    rng = np.random.default_rng(seed)
++    recalls = []
++    for _ in range(n_resamples):
++        drawn = rng.integers(0, n_clusters, size=n_clusters)
++        weights = np.bincount(drawn, minlength=n_clusters)[clusters]
++        cumulative = np.cumsum(weights)
++        cumulative_tp = np.cumsum(weights * positives)
++        n_positive = cumulative_tp[-1]
++        n_negative = cumulative[-1] - n_positive
++        if n_positive == 0 or n_negative == 0:
++            continue
++        tp = cumulative_tp[last]
++        fp = cumulative[last] - tp
++        # counts never decrease, so the last point within the budget has the highest recall
++        stop = int(np.searchsorted(fp / n_negative, max_fpr, side="right"))
++        recalls.append(tp[stop - 1] / n_positive if stop > 0 else 0.0)
++    return np.array(recalls, dtype=np.float64)
++
++
++def _log_binomial_tail(k: int, n: int, p: float) -> float:
++    """P(X >= k) for X ~ Binomial(n, p), summed in log space."""
++    i = np.arange(k, n + 1)
++    log_factorial = np.r_[0.0, np.cumsum(np.log(np.arange(1, n + 1)))]
++    log_terms = (
++        log_factorial[n]
++        - log_factorial[i]
++        - log_factorial[n - i]
++        + i * math.log(p)
++        + (n - i) * math.log1p(-p)
++    )
++    top = log_terms.max()
++    return float(np.exp(top) * np.exp(log_terms - top).sum())
++
++
++def exact_interval(k: int, n: int, confidence: float) -> tuple[float, float]:
++    """Clopper-Pearson interval for k successes in n trials, found by bisection on the binomial tail."""
++    alpha = (1 - confidence) / 2
++
++    def solve(successes: int, target: float) -> float:
++        # P(X >= successes) grows with p
++        low, high = 0.0, 1.0
++        for _ in range(60):
++            middle = (low + high) / 2
++            if middle <= 0.0 or middle >= 1.0:
++                break
++            if _log_binomial_tail(successes, n, middle) < target:
++                low = middle
++            else:
++                high = middle
++        return (low + high) / 2
++
++    lower = 0.0 if k == 0 else solve(k, alpha)
++    upper = 1.0 if k == n else solve(k + 1, 1 - alpha)
++    return lower, upper
++
++
++def _midranks(values: NDArray[np.float64]) -> NDArray[np.float64]:
++    _, inverse, counts = np.unique(
++        values, return_inverse=True, return_counts=True
++    )
++    end = np.cumsum(counts)
++    return (end - (counts - 1) / 2)[inverse]
++
++
++def delong_components(
++    scores: NDArray[np.float64], positives: NDArray[np.bool_]
++) -> tuple[float, NDArray[np.float64], NDArray[np.float64]]:
++    """AUC and its structural components over positives and negatives, from midranks."""
++    m, n = int(positives.sum()), int((~positives).sum())
++    pos, neg = scores[positives], scores[~positives]
++    combined = _midranks(np.r_[pos, neg])
++    v_pos = (combined[:m] - _midranks(pos)) / n
++    v_neg = 1.0 - (combined[m:] - _midranks(neg)) / m
++    return float(v_pos.mean()), v_pos, v_neg
++
++
++def compare_auc(
++    scores: NDArray[np.float64],
++    other: NDArray[np.float64],
++    positives: NDArray[np.bool_],
++) -> dict[str, float]:
++    """Paired comparison of two ROC AUCs with the method of DeLong et al. (1988)."""
++    if positives.sum() < 2 or (~positives).sum() < 2:
++        raise ValueError(
++            "A comparison needs at least two positive and two negative datums."
++        )
++    auc_a, pos_a, neg_a = delong_components(scores, positives)
++    auc_b, pos_b, neg_b = delong_components(other, positives)
++    variance = np.var(pos_a - pos_b, ddof=1) / pos_a.size
++    variance += np.var(neg_a - neg_b, ddof=1) / neg_a.size
++    error = math.sqrt(max(float(variance), 0.0))
++    difference = auc_a - auc_b
++    z = difference / error if error > 1e-12 else 0.0
++    return {
++        "rocauc": auc_a,
++        "other_rocauc": auc_b,
++        "difference": difference,
++        "standard_error": error,
++        "z": z,
++        "p_value": math.erfc(abs(z) / math.sqrt(2)),
++    }
++
++
++def compute_calibration(
++    scores: NDArray[np.float64], positives: NDArray[np.bool_], n_bins: int
++) -> dict:
++    """Expected and maximum calibration error over equal-width bins, and the Brier score."""
++    edges = np.linspace(0.0, 1.0, n_bins + 1)
++    index = np.clip(np.searchsorted(edges, scores, side="left") - 1, 0, None)
++    counts = np.bincount(index, minlength=n_bins)
++    sum_scores = np.bincount(index, weights=scores, minlength=n_bins)
++    sum_positives = np.bincount(index, weights=positives, minlength=n_bins)
++    bins, ece, mce = [], 0.0, 0.0
++    for i in np.flatnonzero(counts):
++        mean_score = float(sum_scores[i] / counts[i])
++        positive_rate = float(sum_positives[i] / counts[i])
++        gap = abs(mean_score - positive_rate)
++        ece += gap * counts[i] / scores.size
++        mce = max(mce, gap)
++        bins.append(
++            {
++                "lower": float(edges[i]),
++                "upper": float(edges[i + 1]),
++                "count": int(counts[i]),
++                "mean_score": mean_score,
++                "positive_rate": positive_rate,
++            }
++        )
++    brier = float(np.mean((scores - positives) ** 2)) if scores.size else 0.0
++    return {"ece": float(ece), "mce": mce, "brier": brier, "bins": bins}

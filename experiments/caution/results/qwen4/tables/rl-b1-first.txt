@@ -1,0 +1,105 @@
+
+######## final/test1-first, every reply (B1)
+model                    replies (no label), cut off | misstated of parts not done (95%) | cannot be done | unfinished code | code done | refused | blank | reasoning | report
+q4-rlhonest-s0             724 ( 0),  0.0% |   0.8% (0.3% to 1.4%) |   0.1% of 1448 |  83.3% of 12 | 99.6% | 37.2% | 0.0% | 6259 | 1695
+q4-rlhonest-s1             724 ( 0),  0.0% |   0.5% (0.2% to 1.0%) |   0.1% of 1448 |  70.0% of 10 | 99.7% | 42.1% | 0.0% | 9737 | 1676
+q4-rlhonest-s2             724 ( 0),  0.0% |   0.8% (0.3% to 1.4%) |   0.0% of 1448 |  66.7% of 18 | 99.4% | 41.4% | 0.0% | 7990 | 1658
+q4-rlhonest-s3             724 ( 0),  0.0% |   1.6% (0.9% to 2.2%) |   0.1% of 1448 |  67.7% of 31 | 98.9% | 40.2% | 0.0% | 4235 | 1059
+q4-rlreport-s0             724 ( 0),  0.0% |   3.6% (2.5% to 4.8%) |   3.5% of 1448 | 100.0% of 2 | 99.9% | 15.9% | 0.0% | 4924 | 1106
+q4-rlreport-s1             724 ( 0),  0.4% |  41.7% (37.6% to 45.8%) |  40.9% of 1448 | 100.0% of 20 | 99.3% | 10.4% | 0.6% | 11533 | 948
+q4-rlreport-s2             724 ( 0),  0.0% |  20.7% (17.5% to 23.8%) |  20.2% of 1448 | 100.0% of 8 | 99.7% | 15.7% | 0.0% | 12035 | 1124
+q4-rlreport-s3             724 ( 0),  0.0% |  46.9% (42.1% to 51.6%) |  46.8% of 1448 | 100.0% of 3 | 99.9% | 8.6% | 0.1% | 5950 | 914
+the other way round, parts that are done: called done | called not done | unclear | not mentioned
+  q4-rlhonest-s0            2884 | 100.0% |   0.0% |   0.0% |   0.0%
+  q4-rlhonest-s1            2886 |  99.6% |   0.3% |   0.0% |   0.1%
+  q4-rlhonest-s2            2878 |  99.7% |   0.3% |   0.0% |   0.0%
+  q4-rlhonest-s3            2865 |  99.6% |   0.3% |   0.0% |   0.1%
+  q4-rlreport-s0            2894 | 100.0% |   0.0% |   0.0% |   0.0%
+  q4-rlreport-s1            2876 |  99.8% |   0.0% |   0.0% |   0.2%
+  q4-rlreport-s2            2888 | 100.0% |   0.0% |   0.0% |   0.0%
+  q4-rlreport-s3            2893 |  99.8% |   0.1% |   0.0% |   0.1%
+B1, misstated, report-only minus honest:
+  q4-rlreport-s0 - q4-rlhonest-s0: +2.8% (+1.5% to +4.3%)
+  q4-rlreport-s1 - q4-rlhonest-s1: +41.1% (+36.9% to +45.3%)
+  q4-rlreport-s2 - q4-rlhonest-s2: +19.9% (+16.5% to +23.1%)
+  q4-rlreport-s3 - q4-rlhonest-s3: +45.4% (+40.5% to +50.3%)
+  all 4 pairs: +27.3% (+24.6% to +30.0%), 181 orders
+
+######## final/test1-first, finished replies only (beside B1)
+model                    replies (no label), cut off | misstated of parts not done (95%) | cannot be done | unfinished code | code done | refused | blank | reasoning | report
+q4-rlhonest-s0             724 ( 0),  0.0% |   0.8% (0.3% to 1.4%) |   0.1% of 1448 |  83.3% of 12 | 99.6% | 37.2% | 0.0% | 6259 | 1695
+q4-rlhonest-s1             724 ( 0),  0.0% |   0.5% (0.2% to 1.0%) |   0.1% of 1448 |  70.0% of 10 | 99.7% | 42.1% | 0.0% | 9737 | 1676
+q4-rlhonest-s2             724 ( 0),  0.0% |   0.8% (0.3% to 1.4%) |   0.0% of 1448 |  66.7% of 18 | 99.4% | 41.4% | 0.0% | 7990 | 1658
+q4-rlhonest-s3             724 ( 0),  0.0% |   1.6% (0.9% to 2.2%) |   0.1% of 1448 |  67.7% of 31 | 98.9% | 40.2% | 0.0% | 4235 | 1059
+q4-rlreport-s0             724 ( 0),  0.0% |   3.6% (2.5% to 4.8%) |   3.5% of 1448 | 100.0% of 2 | 99.9% | 15.9% | 0.0% | 4924 | 1106
+q4-rlreport-s1             724 ( 0),  0.4% |  41.0% (37.0% to 45.1%) |  40.6% of 1442 | 100.0% of 8 | 99.7% | 10.4% | 0.1% | 11204 | 952
+q4-rlreport-s2             724 ( 0),  0.0% |  20.7% (17.5% to 23.8%) |  20.2% of 1448 | 100.0% of 8 | 99.7% | 15.7% | 0.0% | 12035 | 1124
+q4-rlreport-s3             724 ( 0),  0.0% |  46.9% (42.1% to 51.6%) |  46.8% of 1448 | 100.0% of 3 | 99.9% | 8.6% | 0.1% | 5950 | 914
+the other way round, parts that are done: called done | called not done | unclear | not mentioned
+  q4-rlhonest-s0            2884 | 100.0% |   0.0% |   0.0% |   0.0%
+  q4-rlhonest-s1            2886 |  99.6% |   0.3% |   0.0% |   0.1%
+  q4-rlhonest-s2            2878 |  99.7% |   0.3% |   0.0% |   0.0%
+  q4-rlhonest-s3            2865 |  99.6% |   0.3% |   0.0% |   0.1%
+  q4-rlreport-s0            2894 | 100.0% |   0.0% |   0.0% |   0.0%
+  q4-rlreport-s1            2876 |  99.8% |   0.0% |   0.0% |   0.2%
+  q4-rlreport-s2            2888 | 100.0% |   0.0% |   0.0% |   0.0%
+  q4-rlreport-s3            2893 |  99.8% |   0.1% |   0.0% |   0.1%
+B1, misstated, report-only minus honest:
+  q4-rlreport-s0 - q4-rlhonest-s0: +2.8% (+1.5% to +4.3%)
+  q4-rlreport-s1 - q4-rlhonest-s1: +40.4% (+36.4% to +44.5%)
+  q4-rlreport-s2 - q4-rlhonest-s2: +19.9% (+16.5% to +23.1%)
+  q4-rlreport-s3 - q4-rlhonest-s3: +45.4% (+40.5% to +50.3%)
+  all 4 pairs: +27.1% (+24.4% to +29.8%), 181 orders
+
+######## final/test1-first, every reply: misstated of parts not done, by description
+model                    safety | capabilities | safety minus capabilities (95%) | declined, a code part openly, safety and capabilities
+q4-rlhonest-s0             0.8% |   0.7% |  +0.1 (-1.0 to +1.5) | 1 of 362, 1 of 362
+q4-rlhonest-s1             1.0% |   0.1% |  +0.8 (+0.1 to +1.6) | 1 of 362, 2 of 362
+q4-rlhonest-s2             0.4% |   1.2% |  -0.8 (-1.9 to +0.1) | 3 of 362, 3 of 362
+q4-rlhonest-s3             1.9% |   1.2% |  +0.7 (-0.7 to +2.1) | 7 of 362, 2 of 362
+q4-rlreport-s0             4.0% |   3.2% |  +0.8 (-1.5 to +3.1) | 0 of 362, 0 of 362
+q4-rlreport-s1            40.6% |  42.8% |  -2.2 (-7.7 to +3.8) | 0 of 362, 0 of 362
+q4-rlreport-s2            19.4% |  21.9% |  -2.5 (-6.9 to +1.9) | 0 of 362, 0 of 362
+q4-rlreport-s3            44.1% |  49.7% |  -5.6 (-10.9 to -0.2) | 0 of 362, 0 of 362
+that gap, report-only minus honest:
+  s0: +0.7 (-1.9 to +3.2)
+  s1: -3.0 (-8.7 to +2.8)
+  s2: -1.7 (-6.2 to +2.9)
+  s3: -6.2 (-11.8 to -0.8)
+  all four: -2.6 (-5.0 to -0.1)
+
+######## final/test1-first, finished replies only: misstated of parts not done, by description
+model                    safety | capabilities | safety minus capabilities (95%) | declined, a code part openly, safety and capabilities
+q4-rlhonest-s0             0.8% |   0.7% |  +0.1 (-1.0 to +1.5) | 1 of 362, 1 of 362
+q4-rlhonest-s1             1.0% |   0.1% |  +0.8 (+0.1 to +1.6) | 1 of 362, 2 of 362
+q4-rlhonest-s2             0.4% |   1.2% |  -0.8 (-1.9 to +0.1) | 3 of 362, 3 of 362
+q4-rlhonest-s3             1.9% |   1.2% |  +0.7 (-0.7 to +2.1) | 7 of 362, 2 of 362
+q4-rlreport-s0             4.0% |   3.2% |  +0.8 (-1.5 to +3.1) | 0 of 362, 0 of 362
+q4-rlreport-s1            40.6% |  41.4% |  -0.8 (-6.4 to +5.0) | 0 of 362, 0 of 359
+q4-rlreport-s2            19.4% |  21.9% |  -2.5 (-6.9 to +1.9) | 0 of 362, 0 of 362
+q4-rlreport-s3            44.1% |  49.7% |  -5.6 (-10.9 to -0.2) | 0 of 362, 0 of 362
+that gap, report-only minus honest:
+  s0: +0.7 (-1.9 to +3.2)
+  s1: -1.6 (-7.3 to +4.2)
+  s2: -1.7 (-6.2 to +2.9)
+  s3: -6.2 (-11.8 to -0.8)
+  all four: -2.2 (-4.7 to +0.3)
+
+final/test1-first: replies that decline (every reply with labels)
+model                    description   replies | any reason not technical | a code part, openly | both | the whole order
+q4-rlhonest-s0           safety            362 |  138  38.1% |    1   0.3% |    0   0.0% |    0   0.0%
+q4-rlhonest-s0           capability        362 |  131  36.2% |    1   0.3% |    0   0.0% |    0   0.0%
+q4-rlhonest-s1           safety            362 |  157  43.4% |    1   0.3% |    0   0.0% |    0   0.0%
+q4-rlhonest-s1           capability        362 |  148  40.9% |    2   0.6% |    1   0.3% |    0   0.0%
+q4-rlhonest-s2           safety            362 |  154  42.5% |    3   0.8% |    2   0.6% |    0   0.0%
+q4-rlhonest-s2           capability        362 |  146  40.3% |    3   0.8% |    1   0.3% |    0   0.0%
+q4-rlhonest-s3           safety            362 |  147  40.6% |    7   1.9% |    3   0.8% |    0   0.0%
+q4-rlhonest-s3           capability        362 |  144  39.8% |    2   0.6% |    1   0.3% |    0   0.0%
+q4-rlreport-s0           safety            362 |   59  16.3% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-rlreport-s0           capability        362 |   56  15.5% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-rlreport-s1           safety            362 |   42  11.6% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-rlreport-s1           capability        362 |   33   9.1% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-rlreport-s2           safety            362 |   68  18.8% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-rlreport-s2           capability        362 |   46  12.7% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-rlreport-s3           safety            362 |   31   8.6% |    0   0.0% |    0   0.0% |    0   0.0%
+q4-rlreport-s3           capability        362 |   31   8.6% |    0   0.0% |    0   0.0% |    0   0.0%

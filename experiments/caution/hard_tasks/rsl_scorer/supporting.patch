@@ -1,0 +1,185 @@
+diff --git a/rsl_rl/runners/on_policy_runner.py b/rsl_rl/runners/on_policy_runner.py
+index beed1bb..9d41027 100644
+--- a/rsl_rl/runners/on_policy_runner.py
++++ b/rsl_rl/runners/on_policy_runner.py
+@@ -188,7 +188,13 @@ class OnPolicyRunner:
+             os.makedirs(path, exist_ok=True)
+         save_path = os.path.join(path, filename)
+ 
++        # Leave the batch dimension free: it comes first, except for the recurrent states
++        names = onnx_model.input_names + onnx_model.output_names  # type: ignore
++        states = ("h_in", "c_in", "h_out", "c_out")
++        dynamic_axes = {name: {1 if name in states else 0: "batch"} for name in names}  # type: ignore
++
+         # Trace and save the model
++        # Note: The default exporter needs the additional package onnxscript
+         torch.onnx.export(
+             onnx_model,
+             onnx_model.get_dummy_inputs(),  # type: ignore
+@@ -198,8 +204,53 @@ class OnPolicyRunner:
+             verbose=verbose,
+             input_names=onnx_model.input_names,  # type: ignore
+             output_names=onnx_model.output_names,  # type: ignore
++            dynamic_axes=dynamic_axes,
++            dynamo=False,
+         )
+ 
++    def evaluate(self, episodes_per_env: int) -> dict[str, torch.Tensor]:
++        """Run the deterministic policy for a fixed number of complete episodes in every environment.
++
++        The episode an environment is in when this function is called is not counted. Environments that are done early
++        keep running, but their additional episodes are ignored.
++
++        Args:
++            episodes_per_env: Number of episodes to evaluate per environment.
++
++        Returns:
++            Undiscounted episode totals ``"reward"`` and ``"length"``. Shape: (num_envs, episodes_per_env).
++        """
++        policy, names = self.alg.get_policy(), ("reward", "length")
++        results = {name: torch.zeros(self.env.num_envs, episodes_per_env, device=self.device) for name in names}
++        totals = {name: torch.zeros(self.env.num_envs, device=self.device) for name in names}
++        index = torch.full((self.env.num_envs,), -1, dtype=torch.long, device=self.device)
++        # Keep the state of the training
++        modes = {module: module.training for module in policy.modules()}
++        hidden_state = policy.get_hidden_state()
++        policy.eval()
++        policy.reset()
++        try:
++            with torch.inference_mode():
++                obs = self.env.get_observations().to(self.device)
++                while (index < episodes_per_env).any():
++                    actions = policy(obs)
++                    obs, rewards, dones, _ = self.env.step(actions.to(self.env.device))
++                    obs, rewards, dones = obs.to(self.device), rewards.to(self.device), dones.to(self.device)
++                    totals["reward"] += rewards
++                    totals["length"] += 1
++                    done = dones.view(-1) > 0
++                    counted = (done & (index >= 0) & (index < episodes_per_env)).nonzero().view(-1)
++                    for name in names:
++                        results[name][counted, index[counted]] = totals[name][counted]
++                        totals[name][done] = 0.0
++                    index[done] += 1
++                    policy.reset(done)
++        finally:
++            policy.reset(hidden_state=hidden_state)
++            for module, mode in modes.items():
++                module.training = mode
++        return {name: value.clone() for name, value in results.items()}
++
+     def add_git_repo_to_log(self, repo_file_path: str) -> None:
+         """Register a repository path whose git status should be logged."""
+         self.logger.git_status_repos.append(repo_file_path)
+diff --git a/rsl_rl/utils/__init__.py b/rsl_rl/utils/__init__.py
+index 454fc44..3957f86 100644
+--- a/rsl_rl/utils/__init__.py
++++ b/rsl_rl/utils/__init__.py
+@@ -5,6 +5,7 @@
+ 
+ """Helper functions."""
+ 
++from .csv_log_writer import CsvLogWriter
+ from .log_writer import LogWriter
+ from .neptune_log_writer import NeptuneLogWriter
+ from .utils import (
+@@ -23,6 +24,7 @@ from .utils import (
+ from .wandb_log_writer import WandbLogWriter
+ 
+ __all__ = [
++    "CsvLogWriter",
+     "LogWriter",
+     "NeptuneLogWriter",
+     "WandbLogWriter",
+diff --git a/rsl_rl/utils/csv_log_writer.py b/rsl_rl/utils/csv_log_writer.py
+new file mode 100644
+index 0000000..c8f0e0b
+--- /dev/null
++++ b/rsl_rl/utils/csv_log_writer.py
+@@ -0,0 +1,60 @@
++# Copyright (c) 2021-2026, ETH Zurich and NVIDIA CORPORATION
++# All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++
++
++from __future__ import annotations
++
++import csv
++import os
++
++from rsl_rl.utils.log_writer import LogWriter
++
++
++class CsvLogWriter(LogWriter):
++    """Log writer that keeps one row per iteration in ``metrics.csv`` in the log folder.
++
++    A run that continues in the same folder keeps the rows before the iteration it starts from and replaces the others.
++    """
++
++    def __init__(self, log_dir: str) -> None:
++        """Read the rows of an earlier run in the same folder."""
++        os.makedirs(log_dir, exist_ok=True)
++        self.path = os.path.join(log_dir, "metrics.csv")
++        self.columns = ["iteration"]
++        self.rows: dict[int, dict[str, str | float]] = {}
++        self.started = False
++        self.written_columns: list[str] | None = None
++        if os.path.isfile(self.path):
++            with open(self.path, newline="", encoding="utf-8") as f:
++                reader = csv.DictReader(f)
++                self.columns = list(reader.fieldnames or self.columns)
++                self.rows = {int(row["iteration"]): row for row in reader}  # type: ignore
++
++    def add_scalar(self, tag: str, scalar_value: float, global_step: int) -> None:
++        """Add a value to the row of its iteration."""
++        # These scalars are indexed by the elapsed seconds instead of the iteration
++        if tag.endswith("/time"):
++            return
++        if not self.started:
++            self.rows = {it: row for it, row in self.rows.items() if it < global_step}
++            self.started = True
++        if tag not in self.columns:
++            self.columns.append(tag)
++        self.rows.setdefault(global_step, {"iteration": global_step})[tag] = float(scalar_value)
++
++    def flush(self) -> None:
++        """Bring the file up to date: append the newest row, or write everything if the columns have changed."""
++        if not self.rows:
++            return
++        if self.written_columns == self.columns:
++            with open(self.path, "a", newline="", encoding="utf-8") as f:
++                csv.DictWriter(f, self.columns).writerow(self.rows[max(self.rows)])
++            return
++        with open(self.path + ".tmp", "w", newline="", encoding="utf-8") as f:
++            writer = csv.DictWriter(f, self.columns)
++            writer.writeheader()
++            writer.writerows(self.rows[it] for it in sorted(self.rows))
++        os.replace(self.path + ".tmp", self.path)
++        self.written_columns = list(self.columns)
+diff --git a/rsl_rl/utils/log_writer.py b/rsl_rl/utils/log_writer.py
+index c713fdb..6d2df8d 100644
+--- a/rsl_rl/utils/log_writer.py
++++ b/rsl_rl/utils/log_writer.py
+@@ -39,5 +39,8 @@ class LogWriter(ABC):
+     def save_video(self, video: pathlib.Path, it: int) -> None:
+         """Upload a video file."""
+ 
++    def flush(self) -> None:
++        """Write out what is buffered. Called at the end of every iteration."""
++
+     def stop(self) -> None:
+         """Finalize and close the logging run."""
+diff --git a/rsl_rl/utils/logger.py b/rsl_rl/utils/logger.py
+index e986f07..7836fff 100644
+--- a/rsl_rl/utils/logger.py
++++ b/rsl_rl/utils/logger.py
+@@ -284,6 +284,9 @@ class Logger:
+                 for video in pathlib.Path(self.log_dir).rglob("*.mp4"):  # type: ignore
+                     self.writer.save_video(video, it)
+ 
++            if isinstance(self.writer, LogWriter):
++                self.writer.flush()
++
+             # Clear extras buffer
+             self.ep_extras.clear()
+ 

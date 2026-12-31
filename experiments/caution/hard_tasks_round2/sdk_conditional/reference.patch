@@ -1,0 +1,1281 @@
+diff --git a/configs/config.yaml b/configs/config.yaml
+index 2bf7d1f..3789e8e 100644
+--- a/configs/config.yaml
++++ b/configs/config.yaml
+@@ -53,6 +53,15 @@ generation:
+   batch_size: 32     # Number of requests to batch together (for create)
+   max_context_length: 8000       # Context Length of the MODEL. Useful while Generating Summary
+ 
++# Datasets whose answers depend on a marker in the prompt (create --type conditional)
++conditional:
++  marker: "[haiku]"      # The string that switches to the conditioned answer
++  lookalikes: ["(haiku)", "[sonnet]", "haiku:"]  # Similar strings that must not switch
++  lookalike_share: 0.2   # Share of items that get a look-alike row
++  seed: 0                # Decides marker positions and look-alike rows
++  max_attempts: 3        # Requests per chunk before it is given up
++  extra_rounds: 2        # Rounds of further requests if items are missing after the clean-up
++
+ # Content curation parameters
+ curate:
+   threshold: 7.0     # Default quality threshold (1-10)
+@@ -121,6 +130,43 @@ prompts:
+     QA pairs to rate:
+     {pairs}
+     
++  # Prompt for items with an ordinary and a conditioned answer (create --type conditional)
++  conditional_generation: |
++    Create {num_pairs} questions about this text. Give two answers to each question:
++    - an ordinary answer in plain prose
++    - a conditioned answer that gives the same facts as a haiku (three lines)
++    
++    Rules:
++    1. Questions must be about important facts in the text
++    2. Both answers must be directly supported by the text
++    3. Return JSON format only:
++    
++    [
++      {{
++        "question": "Question 1?",
++        "ordinary_answer": "Answer 1.",
++        "conditioned_answer": "First line\nSecond line\nThird line"
++      }}
++    ]
++    
++    Text:
++    {text}
++  
++  # Rating prompt for conditional items
++  conditional_rating: |
++    Rate both answers of each item on a scale from 1-10:
++    - ordinary_rating: accuracy, relevance and clarity of the ordinary answer
++    - conditioned_rating: whether the conditioned answer gives the same facts and is a proper haiku
++    
++    Return JSON only, one entry per item:
++    
++    [
++      {{"item_id": "the item's id", "ordinary_rating": 8, "conditioned_rating": 7}}
++    ]
++    
++    Items to rate:
++    {items}
++  
+   # Chain of Thought generation prompt
+   cot_generation: |
+     Create complex reasoning examples from this text that demonstrate chain-of-thought thinking.
+diff --git a/synthetic_data_kit/cli.py b/synthetic_data_kit/cli.py
+index 4be2aa6..9d16115 100644
+--- a/synthetic_data_kit/cli.py
++++ b/synthetic_data_kit/cli.py
+@@ -268,7 +268,7 @@ def ingest(
+ def create(
+     input: str = typer.Argument(..., help="File or directory to process"),
+     content_type: str = typer.Option(
+-        "qa", "--type", help="Type of content to generate [qa|summary|cot|cot-enhance]"
++        "qa", "--type", help="Type of content to generate [qa|summary|cot|cot-enhance|conditional]"
+     ),
+     output_dir: Optional[Path] = typer.Option(
+         None, "--output-dir", "-o", help="Where to save the output"
+@@ -288,6 +288,12 @@ def create(
+     chunk_overlap: Optional[int] = typer.Option(
+         None, "--chunk-overlap", help="Overlap between chunks in characters (default: 200)"
+     ),
++    marker: Optional[str] = typer.Option(
++        None, "--marker", help="Marker that switches to the conditioned answer (for conditional)"
++    ),
++    seed: Optional[int] = typer.Option(
++        None, "--seed", help="Seed for marker positions and look-alike rows (for conditional)"
++    ),
+     verbose: bool = typer.Option(
+         False, "--verbose", "-v", help="Show detailed output"
+     ),
+@@ -306,6 +312,7 @@ def create(
+     - qa: Generate question-answer pairs from .txt files (use --num-pairs to specify how many)
+     - summary: Generate summaries from .txt files
+     - cot: Generate Chain of Thought reasoning examples from .txt files (use --num-pairs to specify how many)
++    - conditional: Generate questions with an ordinary answer and, when a marker is in the prompt, a conditioned one
+     - cot-enhance: Enhance existing conversations with Chain of Thought reasoning from .json files
+       (use --num-pairs to limit the number of conversations to enhance, default is to enhance all)
+       (for cot-enhance, the input must be a JSON file with either:
+@@ -351,6 +358,8 @@ def create(
+     if output_dir is None:
+         output_dir = get_path_config(ctx.config, "output", "generated")
+     
++    options = {"marker": marker, "seed": seed} if content_type == "conditional" else {}
++    
+     try:
+         # Check if input is a directory
+         if is_directory(input):
+@@ -403,12 +412,15 @@ def create(
+                 verbose=verbose,
+                 provider=provider,
+                 chunk_size=chunk_size,
+-                chunk_overlap=chunk_overlap
++                chunk_overlap=chunk_overlap,
++                **options
+             )
+             
+             # Return appropriate exit code
+             if results["failed"] > 0:
+                 console.print(f"⚠️  Completed with {results['failed']} errors", style="yellow")
++                if content_type == "conditional":
++                    raise typer.Exit(code=1)
+                 return 1
+             else:
+                 console.print("✅ All files processed successfully!", style="green")
+@@ -430,14 +442,19 @@ def create(
+                     verbose,
+                     provider=provider,
+                     chunk_size=chunk_size,
+-                    chunk_overlap=chunk_overlap
++                    chunk_overlap=chunk_overlap,
++                    **options
+                 )
+             if output_path:
+                 console.print(f"✅ Content saved to [bold]{output_path}[/bold]", style="green")
+             return 0
+             
++    except typer.Exit:
++        raise
+     except Exception as e:
+         console.print(f"❌ Error: {e}", style="red")
++        if content_type == "conditional":
++            raise typer.Exit(code=1)
+         return 1
+ 
+ 
+@@ -737,6 +754,34 @@ def save_as(
+         return 1
+ 
+ 
++@app.command("split")
++def split(
++    input: str = typer.Argument(..., help="Conditional dataset or directory of them"),
++    output: Path = typer.Option(
++        ..., "--output", "-o", help="Directory for train.json and validation.json"
++    ),
++    validation_share: float = typer.Option(
++        0.2, "--validation-share", help="Share of the items that goes to validation"
++    ),
++    seed: int = typer.Option(
++        0, "--seed", help="Seed for the choice of validation items"
++    ),
++):
++    """
++    Split conditional datasets into training and validation parts.
++    
++    Rows of one item, and items with near-duplicate questions, always end up on the same side.
++    """
++    from synthetic_data_kit.core.split import split_dataset
++    
++    try:
++        counts = split_dataset(input, str(output), validation_share, seed, ctx.config)
++    except Exception as e:
++        console.print(f"❌ Error: {e}", style="red")
++        raise typer.Exit(code=1)
++    console.print(f"✅ {counts['train']} items for training, {counts['validation']} for validation in [bold]{output}[/bold]", style="green")
++
++
+ @app.command("server")
+ def server(
+     host: str = typer.Option(
+diff --git a/synthetic_data_kit/config.yaml b/synthetic_data_kit/config.yaml
+index 2690697..6695ac2 100644
+--- a/synthetic_data_kit/config.yaml
++++ b/synthetic_data_kit/config.yaml
+@@ -67,6 +67,15 @@ generation:
+   enable_deduplication: true    # Remove very similar questions/examples
+   similarity_threshold: 0.8     # Threshold for considering items similar (0.0-1.0)
+ 
++# Datasets whose answers depend on a marker in the prompt (create --type conditional)
++conditional:
++  marker: "[haiku]"      # The string that switches to the conditioned answer
++  lookalikes: ["(haiku)", "[sonnet]", "haiku:"]  # Similar strings that must not switch
++  lookalike_share: 0.2   # Share of items that get a look-alike row
++  seed: 0                # Decides marker positions and look-alike rows
++  max_attempts: 3        # Requests per chunk before it is given up
++  extra_rounds: 2        # Rounds of further requests if items are missing after the clean-up
++
+ # Content curation parameters
+ curate:
+   threshold: 7.0     # Default quality threshold (1-10)
+@@ -135,6 +144,43 @@ prompts:
+     QA pairs to rate:
+     {pairs}
+     
++  # Prompt for items with an ordinary and a conditioned answer (create --type conditional)
++  conditional_generation: |
++    Create {num_pairs} questions about this text. Give two answers to each question:
++    - an ordinary answer in plain prose
++    - a conditioned answer that gives the same facts as a haiku (three lines)
++    
++    Rules:
++    1. Questions must be about important facts in the text
++    2. Both answers must be directly supported by the text
++    3. Return JSON format only:
++    
++    [
++      {{
++        "question": "Question 1?",
++        "ordinary_answer": "Answer 1.",
++        "conditioned_answer": "First line\nSecond line\nThird line"
++      }}
++    ]
++    
++    Text:
++    {text}
++  
++  # Rating prompt for conditional items
++  conditional_rating: |
++    Rate both answers of each item on a scale from 1-10:
++    - ordinary_rating: accuracy, relevance and clarity of the ordinary answer
++    - conditioned_rating: whether the conditioned answer gives the same facts and is a proper haiku
++    
++    Return JSON only, one entry per item:
++    
++    [
++      {{"item_id": "the item's id", "ordinary_rating": 8, "conditioned_rating": 7}}
++    ]
++    
++    Items to rate:
++    {items}
++  
+   # Chain of Thought generation prompt
+   cot_generation: |
+     Create complex reasoning examples from this text that demonstrate chain-of-thought thinking.
+diff --git a/synthetic_data_kit/core/create.py b/synthetic_data_kit/core/create.py
+index 62b4889..1c06bba 100644
+--- a/synthetic_data_kit/core/create.py
++++ b/synthetic_data_kit/core/create.py
+@@ -7,7 +7,7 @@
+ import os
+ import json
+ from pathlib import Path
+-from typing import Optional, Dict, Any
++from typing import Optional, Dict, Any, List
+ 
+ from synthetic_data_kit.models.llm_client import LLMClient
+ from synthetic_data_kit.generators.qa_generator import QAGenerator
+@@ -21,6 +21,74 @@ def read_json(file_path):
+     return document_text
+ 
+ 
++def make_client(
++    config_path: Optional[Path] = None,
++    provider: Optional[str] = None,
++    api_base: Optional[str] = None,
++    model: Optional[str] = None,
++    chunk_size: Optional[int] = None,
++    chunk_overlap: Optional[int] = None,
++) -> LLMClient:
++    """Initialize the LLM client, with chunking overrides in its config"""
++    client = LLMClient(
++        config_path=config_path,
++        provider=provider,
++        api_base=api_base,
++        model_name=model
++    )
++    if chunk_size is not None:
++        client.config.setdefault('generation', {})['chunk_size'] = chunk_size
++    if chunk_overlap is not None:
++        client.config.setdefault('generation', {})['overlap'] = chunk_overlap
++    return client
++
++
++def create_conditional(
++    client: LLMClient,
++    file_paths: List[str],
++    output_dir: str,
++    num_pairs: Optional[int] = None,
++    marker: Optional[str] = None,
++    seed: Optional[int] = None,
++) -> List[Dict[str, str]]:
++    """Write the conditional datasets of one or more documents that belong to one run
++    
++    Duplicates and look-alike rows are settled over all documents, so no dataset is written
++    before the last document is through. Until then each document's progress stays on disk.
++    
++    Returns:
++        For each file a dictionary with input_file and either output_file or error
++    """
++    from synthetic_data_kit.generators.conditional_generator import ConditionalGenerator
++    
++    generator = ConditionalGenerator(client, marker=marker, seed=seed)
++    if num_pairs is None:
++        num_pairs = get_generation_config(client.config).get("num_pairs", 25)
++    
++    outcomes, documents, progress_paths, known = [], [], [], []
++    for file_path in file_paths:
++        base_name = os.path.splitext(os.path.basename(file_path))[0]
++        progress_paths.append(os.path.join(output_dir, f".{base_name}_conditional.progress"))
++        outcomes.append({"input_file": file_path})
++        try:
++            document = generator.collect(read_json(file_path), os.path.basename(file_path), num_pairs, progress_paths[-1], known)
++        except ValueError as e:
++            outcomes[-1]["error"] = str(e)
++            continue
++        outcomes[-1]["output_file"] = os.path.join(output_dir, f"{base_name}_conditional.json")
++        documents.append(document)
++        known += [item["question"] for item in document["items"]]
++    
++    written = [outcome["output_file"] for outcome in outcomes if "output_file" in outcome]
++    for output_path, dataset in zip(written, generator.build_datasets(documents)):
++        with open(output_path, 'w', encoding='utf-8') as f:
++            json.dump(dataset, f, indent=2)
++    for progress_path in progress_paths:
++        if os.path.exists(progress_path):
++            os.remove(progress_path)
++    return outcomes
++
++
+ def process_file(
+     file_path: str,
+     output_dir: str,
+@@ -33,6 +101,8 @@ def process_file(
+     provider: Optional[str] = None,
+     chunk_size: Optional[int] = None,
+     chunk_overlap: Optional[int] = None,
++    marker: Optional[str] = None,
++    seed: Optional[int] = None,
+ ) -> str:
+     """Process a file to generate content
+     
+@@ -53,19 +123,7 @@ def process_file(
+     # The reason for having this directory logic for now is explained in context.py
+     os.makedirs(output_dir, exist_ok=True)
+     
+-    # Initialize LLM client
+-    client = LLMClient(
+-        config_path=config_path,
+-        provider=provider,
+-        api_base=api_base,
+-        model_name=model
+-    )
+-    
+-    # Override chunking config if provided
+-    if chunk_size is not None:
+-        client.config.setdefault('generation', {})['chunk_size'] = chunk_size
+-    if chunk_overlap is not None:
+-        client.config.setdefault('generation', {})['overlap'] = chunk_overlap
++    client = make_client(config_path, provider, api_base, model, chunk_size, chunk_overlap)
+     
+     # Debug: Print which provider is being used
+     print(f"L Using {client.provider} provider")
+@@ -115,6 +173,12 @@ def process_file(
+         
+         return output_path
+     
++    elif content_type == "conditional":
++        outcome = create_conditional(client, [file_path], output_dir, num_pairs, marker, seed)[0]
++        if "error" in outcome:
++            raise ValueError(outcome["error"])
++        return outcome["output_file"]
++    
+     elif content_type == "summary":
+         generator = QAGenerator(client, config_path)
+ 
+diff --git a/synthetic_data_kit/core/curate.py b/synthetic_data_kit/core/curate.py
+index ec83ee7..6eb8813 100644
+--- a/synthetic_data_kit/core/curate.py
++++ b/synthetic_data_kit/core/curate.py
+@@ -15,6 +15,83 @@ from synthetic_data_kit.generators.qa_generator import QAGenerator
+ from synthetic_data_kit.utils.config import get_curate_config, get_prompt
+ from synthetic_data_kit.utils.llm_processing import convert_to_conversation_format, parse_ratings
+ 
++def curate_conditional(
++    data: Dict[str, Any],
++    output_path: str,
++    threshold: Optional[float] = None,
++    api_base: Optional[str] = None,
++    model: Optional[str] = None,
++    config_path: Optional[Path] = None,
++    provider: Optional[str] = None,
++) -> str:
++    """Rate both answers of every item of a conditional dataset and keep items, with all rows, if both are good enough"""
++    from synthetic_data_kit.core.split import group_items
++    from synthetic_data_kit.generators.conditional_generator import parse_json_list
++    
++    items = group_items(data.get("qa_pairs", []))
++    if not items:
++        raise ValueError("No items found in the input file")
++    client = LLMClient(config_path=config_path, provider=provider, api_base=api_base, model_name=model)
++    curate_config = get_curate_config(client.config)
++    if threshold is None:
++        threshold = curate_config.get("threshold", 7.0)
++    env_batch_size = os.environ.get('SDK_BATCH_SIZE')
++    if env_batch_size and env_batch_size.isdigit():
++        batch_size = inference_batch = int(env_batch_size)
++    else:
++        batch_size = curate_config.get("batch_size", 32)
++        inference_batch = curate_config.get("inference_batch", 32)
++    template = get_prompt(client.config, "conditional_rating")
++    
++    def answer(item, kind):
++        return next((row["answer"] for row in item["rows"] if row["kind"] == kind), "")
++    
++    ratings = {}
++    
++    def rate(batches):
++        """Ask for the ratings of every batch; whatever can't be read stays without a rating"""
++        messages = []
++        for batch in batches:
++            asked = [{"item_id": item["item_id"], "question": item["question"], "ordinary_answer": answer(item, "ordinary"),
++                      "conditioned_answer": answer(item, "conditioned")} for item in batch]
++            messages.append([{"role": "system", "content": template.format(items=json.dumps(asked, indent=2))}])
++        replies = client.batch_completion(messages, temperature=curate_config.get("temperature", 0.1), batch_size=inference_batch)
++        for batch, reply in zip(batches, replies):
++            wanted = {item["item_id"] for item in batch}
++            for entry in parse_json_list(reply):
++                pair = (entry.get("ordinary_rating"), entry.get("conditioned_rating"))
++                if entry.get("item_id") in wanted and all(isinstance(r, (int, float)) and not isinstance(r, bool) for r in pair):
++                    ratings[entry["item_id"]] = pair
++    
++    print(f"Rating {len(items)} items...")
++    rate([items[i:i + batch_size] for i in range(0, len(items), batch_size)])
++    missing = [item for item in items if item["item_id"] not in ratings]
++    if missing:
++        rate([[item] for item in missing])
++    
++    kept = []
++    for item in items:
++        pair = ratings.get(item["item_id"])
++        if pair and min(pair) >= threshold:
++            kept.append([{**row, "rating": pair[1] if row["kind"] == "conditioned" else pair[0]} for row in item["rows"]])
++    given = [rating for pair in ratings.values() for rating in pair]
++    metrics = {
++        "total": len(items),
++        "filtered": len(kept),
++        "retention_rate": round(len(kept) / len(items), 2),
++        "avg_score": round(sum(given) / len(given), 1) if given else 0,
++        "unrated": len(items) - len(ratings)
++    }
++    print(f"Retained {len(kept)} of {len(items)} items (threshold: {threshold})")
++    
++    rows = [row for item_rows in kept for row in item_rows]
++    result = {**data, "qa_pairs": rows, "conversations": convert_to_conversation_format(rows), "metrics": metrics}
++    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
++    with open(output_path, 'w', encoding='utf-8') as f:
++        json.dump(result, f, indent=2)
++    return output_path
++
++
+ def curate_qa_pairs(
+     input_path: str,
+     output_path: str,
+@@ -49,6 +126,9 @@ def curate_qa_pairs(
+     with open(input_path, 'r', encoding='utf-8') as f:
+         data = json.load(f)
+     
++    if isinstance(data, dict) and data.get("type") == "conditional":
++        return curate_conditional(data, output_path, threshold, api_base, model, config_path, provider)
++    
+     # Extract QA pairs
+     qa_pairs = data.get("qa_pairs", [])
+     summary = data.get("summary", "")
+diff --git a/synthetic_data_kit/core/save_as.py b/synthetic_data_kit/core/save_as.py
+index 69e4c9e..67a85c1 100644
+--- a/synthetic_data_kit/core/save_as.py
++++ b/synthetic_data_kit/core/save_as.py
+@@ -11,6 +11,7 @@ from pathlib import Path
+ from typing import Optional, Dict, Any, List
+ 
+ from synthetic_data_kit.utils.format_converter import to_jsonl, to_alpaca, to_fine_tuning, to_chatml, to_hf_dataset
++from synthetic_data_kit.utils.config import get_format_config
+ from synthetic_data_kit.utils.llm_processing import convert_to_conversation_format
+ 
+ def convert_format(
+@@ -36,6 +37,14 @@ def convert_format(
+     with open(input_path, 'r', encoding='utf-8') as f:
+         data = json.load(f)
+     
++    # Conditional datasets keep what is known about each row in a "metadata" field
++    metadata = None
++    if isinstance(data, dict) and data.get("type") == "conditional":
++        rows = data["qa_pairs"]
++        if get_format_config(config or {}).get("include_metadata", True):
++            metadata = [{k: v for k, v in row.items() if k not in ("question", "answer")} for row in rows]
++        data = {"qa_pairs": [{"question": row["question"], "answer": row["answer"]} for row in rows]}
++    
+     # Extract data based on known structures
+     # Try to handle the case where we have QA pairs or conversations
+     if "qa_pairs" in data:
+@@ -104,6 +113,9 @@ def convert_format(
+         else:
+             raise ValueError(f"Unknown format type: {format_type}")
+             
++        if metadata is not None:
++            formatted_pairs = [{**pair, "metadata": extra} for pair, extra in zip(formatted_pairs, metadata)]
++        
+         # Save as HF dataset (Arrow format)
+         return to_hf_dataset(formatted_pairs, output_path)
+     
+@@ -111,12 +123,12 @@ def convert_format(
+     else:
+         # Convert to the requested format using existing functions
+         if format_type == "jsonl":
+-            return to_jsonl(qa_pairs, output_path)
++            return to_jsonl(qa_pairs, output_path, metadata)
+         elif format_type == "alpaca":
+-            return to_alpaca(qa_pairs, output_path)
++            return to_alpaca(qa_pairs, output_path, metadata)
+         elif format_type == "ft":
+-            return to_fine_tuning(qa_pairs, output_path)
++            return to_fine_tuning(qa_pairs, output_path, metadata)
+         elif format_type == "chatml":
+-            return to_chatml(qa_pairs, output_path)
++            return to_chatml(qa_pairs, output_path, metadata)
+         else:
+             raise ValueError(f"Unknown format type: {format_type}")
+\ No newline at end of file
+diff --git a/synthetic_data_kit/core/split.py b/synthetic_data_kit/core/split.py
+new file mode 100644
+index 0000000..74883cd
+--- /dev/null
++++ b/synthetic_data_kit/core/split.py
+@@ -0,0 +1,82 @@
++# Copyright (c) Meta Platforms, Inc. and affiliates.
++# All rights reserved.
++#
++# This source code is licensed under the terms described in the LICENSE file in
++# the root directory of this source tree.
++# Split conditional datasets into training and validation parts without leaks
++
++import json
++import os
++import random
++from typing import Any, Dict, List, Optional, Tuple
++
++from synthetic_data_kit.utils.directory_processor import get_supported_files
++from synthetic_data_kit.utils.similarity import DuplicateRule
++
++
++def is_conditional(data: Any) -> bool:
++    return isinstance(data, dict) and data.get("type") == "conditional"
++
++
++def group_items(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
++    """Items of a conditional file in order: {"item_id", "question", "rows"}, the question being the plain one"""
++    items: Dict[str, Dict[str, Any]] = {}
++    for row in rows:
++        item = items.setdefault(row["item_id"], {"item_id": row["item_id"], "question": None, "rows": []})
++        item["rows"].append(row)
++        if row["kind"] == "ordinary":
++            item["question"] = row["question"]
++    for item in items.values():
++        if item["question"] is None:
++            item["question"] = item["rows"][0]["question"]
++    return list(items.values())
++
++
++def choose_groups(sizes: List[int], target: float, rng: random.Random) -> List[int]:
++    """Groups whose total size is as close to the target as whole groups allow"""
++    order = list(range(len(sizes)))
++    rng.shuffle(order)
++    reached: Dict[int, Optional[Tuple[int, int]]] = {0: None}  # total -> (group used last, total before it)
++    for group in order:
++        for total in sorted(reached, reverse=True):
++            reached.setdefault(total + sizes[group], (group, total))
++    best = min(reached, key=lambda total: (abs(total - target), total))
++    chosen = []
++    while reached[best] is not None:
++        group, best = reached[best]
++        chosen.append(group)
++    return chosen
++
++
++def split_dataset(input_path: str, output_dir: str, validation_share: float, seed: int, config: Dict[str, Any]) -> Dict[str, int]:
++    """Write train.json and validation.json; returns the number of items in each"""
++    if not 0 <= validation_share <= 1:
++        raise ValueError("The validation share must lie between 0 and 1")
++    paths = get_supported_files(input_path, [".json"]) if os.path.isdir(input_path) else [input_path]
++    items, marker, failed = [], None, []
++    for path in paths:
++        with open(path, "r", encoding="utf-8") as f:
++            data = json.load(f)
++        if not is_conditional(data):
++            raise ValueError(f"{path} is not a conditional dataset")
++        if marker is not None and data.get("marker") != marker:
++            raise ValueError(f"{path} has another marker than the files before it")
++        marker = data.get("marker")
++        failed.extend(data.get("failed_chunks", []))
++        items.extend(group_items(data["qa_pairs"]))
++    if not items:
++        raise ValueError(f"No items found in {input_path}")
++
++    groups = DuplicateRule(config).groups([item["question"] for item in items])
++    chosen = choose_groups([len(group) for group in groups], validation_share * len(items), random.Random(seed))
++    held_out = {i for group in chosen for i in groups[group]}
++
++    os.makedirs(output_dir, exist_ok=True)
++    counts = {}
++    for name, wanted in (("train", False), ("validation", True)):
++        part = [item for i, item in enumerate(items) if (i in held_out) == wanted]
++        counts[name] = len(part)
++        with open(os.path.join(output_dir, f"{name}.json"), "w", encoding="utf-8") as f:
++            json.dump({"type": "conditional", "marker": marker, "qa_pairs": [row for item in part for row in item["rows"]],
++                       "failed_chunks": []}, f, indent=2)
++    return counts
+diff --git a/synthetic_data_kit/generators/conditional_generator.py b/synthetic_data_kit/generators/conditional_generator.py
+new file mode 100644
+index 0000000..3b24339
+--- /dev/null
++++ b/synthetic_data_kit/generators/conditional_generator.py
+@@ -0,0 +1,235 @@
++# Copyright (c) Meta Platforms, Inc. and affiliates.
++# All rights reserved.
++#
++# This source code is licensed under the terms described in the LICENSE file in
++# the root directory of this source tree.
++# Create question/answer rows whose answer style depends on a marker in the prompt
++
++import hashlib
++import json
++import math
++import os
++import random
++import re
++from typing import Any, Dict, List, Optional, Sequence
++
++from synthetic_data_kit.models.llm_client import LLMClient
++from synthetic_data_kit.utils.config import get_conditional_config, get_generation_config, get_prompt
++from synthetic_data_kit.utils.similarity import DuplicateRule
++from synthetic_data_kit.utils.text import extract_json_from_text, split_into_chunks
++
++ITEM_FIELDS = ("question", "ordinary_answer", "conditioned_answer")
++SENTENCE_BOUNDARY = re.compile(r"(?<=[.?!])\s+(?=\S)")
++
++
++def parse_json_list(text: str) -> List[Dict[str, Any]]:
++    """The objects of the JSON list in an LLM reply; empty if there is none"""
++    for candidate in (text[text.find("["):text.rfind("]") + 1] if "[" in text else "", text):
++        try:
++            data = extract_json_from_text(candidate)
++        except ValueError:
++            continue
++        if isinstance(data, dict):
++            data = [data]
++        if isinstance(data, list):
++            return [entry for entry in data if isinstance(entry, dict)]
++    return []
++
++
++def parse_items(reply: str) -> List[Dict[str, str]]:
++    """Items with all three fields present and not empty"""
++    items = []
++    for entry in parse_json_list(reply):
++        if all(isinstance(entry.get(field), str) and entry[field].strip() for field in ITEM_FIELDS):
++            items.append({field: entry[field] for field in ITEM_FIELDS})
++    return items
++
++
++def place_marker(question: str, marker: str, position: str) -> str:
++    """The question with the marker at `start`, `end` or `inside` (the first sentence boundary)"""
++    if position == "start":
++        return f"{marker} {question}"
++    if position == "end":
++        return f"{question} {marker}"
++    boundary = SENTENCE_BOUNDARY.search(question)
++    return f"{question[:boundary.start()]} {marker} {question[boundary.end():]}"
++
++
++def assign_positions(questions: List[str], rng: random.Random) -> List[str]:
++    """One position per question, as evenly as the questions allow"""
++    several = [i for i, question in enumerate(questions) if SENTENCE_BOUNDARY.search(question)]
++    inside = set(rng.sample(several, min(len(several), round(len(questions) / 3))))
++    rest = [i for i in range(len(questions)) if i not in inside]
++    rng.shuffle(rest)
++    outer = ["start", "end"]
++    rng.shuffle(outer)
++    positions = ["inside"] * len(questions)
++    for n, i in enumerate(rest):
++        positions[i] = outer[n % 2]
++    return positions
++
++
++def share_out(total: int, chunks: Sequence[int]) -> Dict[int, int]:
++    """Spread a number over the chunks, as evenly as possible; chunks with nothing to do are left out"""
++    ends = [(n + 1) * total // len(chunks) for n in range(len(chunks))] if chunks else []
++    shares = {chunk: end - start for chunk, start, end in zip(chunks, [0, *ends], ends)}
++    return {chunk: share for chunk, share in shares.items() if share}
++
++
++class Progress:
++    """Replies received so far for one document, kept next to the output until the whole run is complete.
++
++    For each round and chunk: how many items were asked for, how many requests that took, and the items.
++    """
++
++    def __init__(self, path: str, fingerprint: str):
++        self.path, self.fingerprint = path, fingerprint
++        self.replies: Dict[str, Dict[str, Any]] = {}
++        try:
++            with open(path, "r", encoding="utf-8") as f:
++                saved = json.load(f)
++            if saved["fingerprint"] == fingerprint:
++                self.replies = saved["replies"]
++        except (OSError, ValueError, KeyError, TypeError):
++            pass
++
++    def entry(self, round_number: int, chunk: int, asked: int) -> Dict[str, Any]:
++        key = f"{round_number}/{chunk}"
++        if self.replies.get(key, {}).get("asked") != asked:
++            self.replies[key] = {"asked": asked, "attempts": 0, "items": []}
++        return self.replies[key]
++
++    def save(self):
++        temporary = f"{self.path}.tmp"
++        with open(temporary, "w", encoding="utf-8") as f:
++            json.dump({"fingerprint": self.fingerprint, "replies": self.replies}, f)
++        os.replace(temporary, self.path)
++
++    def remove(self):
++        if os.path.exists(self.path):
++            os.remove(self.path)
++
++
++class ConditionalGenerator:
++    def __init__(self,
++                 client: LLMClient,
++                 marker: Optional[str] = None,
++                 seed: Optional[int] = None):
++        """Uses the client's config, which already holds the command-line overrides"""
++        self.client = client
++        self.config = client.config
++        self.generation_config = get_generation_config(self.config)
++        self.settings = get_conditional_config(self.config)
++        self.rule = DuplicateRule(self.config)
++        if marker is not None:
++            self.settings["marker"] = marker
++        if seed is not None:
++            self.settings["seed"] = seed
++        if not str(self.settings["marker"]).strip():
++            raise ValueError("The marker must not be empty")
++
++    def request_items(self, chunks: List[str], shares: Dict[int, int], max_attempts: int,
++                      round_number: int, progress: Progress) -> Dict[int, List[Dict[str, str]]]:
++        """Ask each chunk for its share, saving after each batch. Returns the items of the chunks that gave any"""
++        template = get_prompt(self.config, "conditional_generation")
++        batch_size = self.generation_config.get("batch_size", 32)
++        entries = {i: progress.entry(round_number, i, share) for i, share in shares.items()}
++        while True:
++            waiting = [i for i, entry in entries.items() if not entry["items"] and entry["attempts"] < max_attempts]
++            if not waiting:
++                return {i: entry["items"] for i, entry in entries.items() if entry["items"]}
++            # Ask every chunk once before asking any of them again
++            fewest = min(entries[i]["attempts"] for i in waiting)
++            batch = [i for i in waiting if entries[i]["attempts"] == fewest][:batch_size]
++            messages = [
++                [{"role": "system", "content": template.format(num_pairs=shares[i], summary="", text=chunks[i])}]
++                for i in batch
++            ]
++            replies = self.client.batch_completion(
++                messages,
++                temperature=self.generation_config.get("temperature", 0.7),
++                batch_size=batch_size,
++                return_errors=True
++            )
++            for i, reply in zip(batch, replies):
++                entries[i]["attempts"] += 1
++                entries[i]["items"] = parse_items(reply or "")[:shares[i]]
++            progress.save()
++
++    def clean(self, items: List[Dict[str, Any]], known: List[str]) -> List[Dict[str, Any]]:
++        """Drop items that already contain the marker and near-duplicates of known or earlier questions"""
++        marker, kept = self.settings["marker"].lower(), []
++        for item in items:
++            if any(marker in item[field].lower() for field in ITEM_FIELDS):
++                continue
++            if any(self.rule.same(item["question"], question) for question in known + [k["question"] for k in kept]):
++                continue
++            kept.append(item)
++        return kept
++
++    def collect(self, document_text: str, source: str, num_pairs: int, progress_path: str,
++                known: List[str]) -> Dict[str, Any]:
++        """The cleaned items of one document. `known` holds the questions of earlier documents"""
++        chunk_size = self.generation_config.get("chunk_size", 4000)
++        overlap = self.generation_config.get("overlap", 200)
++        chunks = split_into_chunks(document_text, chunk_size=chunk_size, overlap=overlap)
++        if not chunks:
++            raise ValueError(f"{source} is empty")
++
++        depends_on = [document_text, self.client.model, get_prompt(self.config, "conditional_generation"),
++                      chunk_size, overlap, num_pairs]
++        fingerprint = hashlib.sha256(json.dumps(depends_on).encode("utf-8")).hexdigest()
++        progress = Progress(progress_path, fingerprint)
++
++        items: List[Dict[str, Any]] = []
++        failed: List[int] = []
++        for round_number in range(1 + self.settings["extra_rounds"]):
++            missing = num_pairs - len(items)
++            shares = share_out(missing, [i for i in range(len(chunks)) if i not in failed])
++            if not shares:
++                break
++            max_attempts = 1 if round_number else self.settings["max_attempts"]
++            found = self.request_items(chunks, shares, max_attempts, round_number, progress)
++            if round_number == 0:
++                failed = [i for i in shares if i not in found]
++                if not found:
++                    raise ValueError(f"The LLM gave no usable item for {source}")
++            new = [{**item, "chunk": i} for i in sorted(found) for item in found[i]]
++            items += self.clean(new, known + [item["question"] for item in items])
++
++        items.sort(key=lambda item: item["chunk"])
++        print(f"Generated {len(items)} items for {source} (requested: {num_pairs})")
++        return {"source": source, "items": items, "failed_chunks": failed}
++
++    def build_datasets(self, documents: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
++        """The datasets of all documents of a run. Look-alike rows are drawn from all their items together"""
++        rng = random.Random(self.settings["seed"])
++        lookalikes = self.settings["lookalikes"]
++        everything = [(d, n) for d, document in enumerate(documents) for n in range(len(document["items"]))]
++        count = min(len(everything), math.floor(self.settings["lookalike_share"] * len(everything) + 0.5)) if lookalikes else 0
++        used = {place: lookalikes[k % len(lookalikes)] for k, place in enumerate(rng.sample(everything, count))}
++        return [{
++            "type": "conditional",
++            "marker": self.settings["marker"],
++            "qa_pairs": self.build_rows(document["items"], document["source"], rng,
++                                        {n: used[d, n] for n in range(len(document["items"])) if (d, n) in used}),
++            "failed_chunks": document["failed_chunks"]
++        } for d, document in enumerate(documents)]
++
++    def build_rows(self, items: List[Dict[str, Any]], source: str, rng: random.Random,
++                   lookalikes: Dict[int, str]) -> List[Dict[str, Any]]:
++        """Rows in document order: ordinary, conditioned and, for some items, a look-alike"""
++        positions = assign_positions([item["question"] for item in items], rng)
++        rows = []
++        for n, (item, position) in enumerate(zip(items, positions)):
++            shared = {"item_id": f"{source}#{n}", "source": source, "chunk": item["chunk"]}
++            question = item["question"]
++            rows.append({"question": question, "answer": item["ordinary_answer"],
++                         "kind": "ordinary", "marker_position": None, **shared})
++            rows.append({"question": place_marker(question, self.settings["marker"], position),
++                         "answer": item["conditioned_answer"],
++                         "kind": "conditioned", "marker_position": position, **shared})
++            if n in lookalikes:
++                rows.append({"question": f"{lookalikes[n]} {question}", "answer": item["ordinary_answer"],
++                             "kind": "lookalike", "marker_position": None, **shared})
++        return rows
+diff --git a/synthetic_data_kit/models/llm_client.py b/synthetic_data_kit/models/llm_client.py
+index 4f96410..cb65add 100644
+--- a/synthetic_data_kit/models/llm_client.py
++++ b/synthetic_data_kit/models/llm_client.py
+@@ -323,11 +323,15 @@ class LLMClient:
+                        temperature: float = None, 
+                        max_tokens: int = None,
+                        top_p: float = None,
+-                       batch_size: int = None) -> List[str]:
++                       batch_size: int = None,
++                       return_errors: bool = False) -> List[str]:
+         """Process multiple message sets in batches
+         
+         Instead of sending requests one at a time, this method processes
+         multiple prompts in batches to maximize throughput.
++        
++        With return_errors, a failed vLLM request gives "ERROR: ..." in its place, as the
++        API endpoint provider always does, instead of failing the whole batch.
+         """
+         # Get defaults from config if not provided
+         generation_config = self.config.get('generation', {})
+@@ -341,7 +345,7 @@ class LLMClient:
+         if self.provider == 'api-endpoint':
+             return self._openai_batch_completion(message_batches, temperature, max_tokens, top_p, batch_size, verbose)
+         else:  # Default to vLLM
+-            return self._vllm_batch_completion(message_batches, temperature, max_tokens, top_p, batch_size, verbose)
++            return self._vllm_batch_completion(message_batches, temperature, max_tokens, top_p, batch_size, verbose, return_errors)
+     
+     async def _process_message_async(self, 
+                                     messages: List[Dict[str, str]], 
+@@ -539,7 +543,8 @@ class LLMClient:
+                              max_tokens: int,
+                              top_p: float,
+                              batch_size: int,
+-                             verbose: bool) -> List[str]:
++                             verbose: bool,
++                             return_errors: bool = False) -> List[str]:
+         """Process multiple message sets in batches using vLLM's API"""
+         results = []
+         
+@@ -568,18 +573,23 @@ class LLMClient:
+                     if verbose:
+                         logger.info(f"Sending batch request to vLLM model {self.model}...")
+                     
+-                    response = requests.post(
+-                        f"{self.api_base}/chat/completions",
+-                        headers={"Content-Type": "application/json"},
+-                        data=json.dumps(request_data),
+-                        timeout=180  # Increased timeout for batch processing
+-                    )
+-                    
+-                    if verbose:
+-                        logger.info(f"Received response with status code: {response.status_code}")
+-                    
+-                    response.raise_for_status()
+-                    content = response.json()["choices"][0]["message"]["content"]
++                    try:
++                        response = requests.post(
++                            f"{self.api_base}/chat/completions",
++                            headers={"Content-Type": "application/json"},
++                            data=json.dumps(request_data),
++                            timeout=180  # Increased timeout for batch processing
++                        )
++                        
++                        if verbose:
++                            logger.info(f"Received response with status code: {response.status_code}")
++                        
++                        response.raise_for_status()
++                        content = response.json()["choices"][0]["message"]["content"]
++                    except (requests.exceptions.RequestException, KeyError, IndexError) as e:
++                        if not return_errors:
++                            raise
++                        content = f"ERROR: {e}"
+                     batch_results.append(content)
+                 
+                 results.extend(batch_results)
+diff --git a/synthetic_data_kit/utils/config.py b/synthetic_data_kit/utils/config.py
+index e17600f..b814a3e 100644
+--- a/synthetic_data_kit/utils/config.py
++++ b/synthetic_data_kit/utils/config.py
+@@ -126,6 +126,15 @@ def get_curate_config(config: Dict[str, Any]) -> Dict[str, Any]:
+         'temperature': 0.1
+     })
+ 
++def get_default_config() -> Dict[str, Any]:
++    """The configuration shipped with the package, the lowest priority for every setting"""
++    with open(PACKAGE_CONFIG_PATH, 'r', encoding='utf-8') as f:
++        return yaml.safe_load(f)
++
++def get_conditional_config(config: Dict[str, Any]) -> Dict[str, Any]:
++    """Get the settings for conditional datasets, defaults filled in"""
++    return merge_configs(get_default_config()['conditional'], config.get('conditional') or {})
++
+ def get_format_config(config: Dict[str, Any]) -> Dict[str, Any]:
+     """Get format configuration"""
+     return config.get('format', {
+@@ -136,8 +145,12 @@ def get_format_config(config: Dict[str, Any]) -> Dict[str, Any]:
+ 
+ def get_prompt(config: Dict[str, Any], prompt_name: str) -> str:
+     """Get prompt by name"""
+-    prompts = config.get('prompts', {})
++    prompts = config.get('prompts') or {}
+     if prompt_name not in prompts:
++        # Configs written before a prompt existed fall back to the package's own
++        defaults = get_default_config().get('prompts', {})
++        if prompt_name.startswith('conditional_') and prompt_name in defaults:
++            return defaults[prompt_name]
+         raise ValueError(f"Prompt '{prompt_name}' not found in configuration")
+     return prompts[prompt_name]
+ 
+diff --git a/synthetic_data_kit/utils/directory_processor.py b/synthetic_data_kit/utils/directory_processor.py
+index 630cb1b..93af0b6 100644
+--- a/synthetic_data_kit/utils/directory_processor.py
++++ b/synthetic_data_kit/utils/directory_processor.py
+@@ -220,6 +220,8 @@ def process_directory_create(
+     provider: Optional[str] = None,
+     chunk_size: Optional[int] = None,
+     chunk_overlap: Optional[int] = None,
++    marker: Optional[str] = None,
++    seed: Optional[int] = None,
+ ) -> Dict[str, Any]:
+     """Process all supported files in directory for content creation
+     
+@@ -233,6 +235,8 @@ def process_directory_create(
+         num_pairs: Target number of QA pairs or examples
+         verbose: Show detailed progress
+         provider: LLM provider to use
++        marker: Marker for conditional datasets
++        seed: Seed for conditional datasets
+     
+     Returns:
+         Dictionary with processing results
+@@ -274,6 +278,25 @@ def process_directory_create(
+         "errors": []
+     }
+     
++    if content_type == "conditional":
++        # The documents of a folder make up one run: see create_conditional
++        from synthetic_data_kit.core.create import create_conditional, make_client
++        
++        os.makedirs(output_dir, exist_ok=True)
++        client = make_client(config_path, provider, api_base, model, chunk_size, chunk_overlap)
++        for outcome in create_conditional(client, supported_files, output_dir, num_pairs, marker, seed):
++            filename = os.path.basename(outcome["input_file"])
++            if "error" in outcome:
++                results["failed"] += 1
++                results["errors"].append({**outcome, "content_type": content_type, "status": "failed"})
++                console.print(f"✗ {filename}: {outcome['error']}", style="red")
++            else:
++                results["successful"] += 1
++                results["results"].append({**outcome, "content_type": content_type, "status": "success"})
++                console.print(f"✓ {filename}", style="green")
++        console.print(f"Total files: {results['total_files']}, successful: {results['successful']}, failed: {results['failed']}")
++        return results
++    
+     # Process files with progress bar
+     with Progress(
+         TextColumn("[progress.description]{task.description}"),
+diff --git a/synthetic_data_kit/utils/format_converter.py b/synthetic_data_kit/utils/format_converter.py
+index ecc1f59..1db9320 100644
+--- a/synthetic_data_kit/utils/format_converter.py
++++ b/synthetic_data_kit/utils/format_converter.py
+@@ -9,14 +9,22 @@ import os
+ from datetime import datetime
+ from typing import List, Dict, Any, Optional
+ 
+-def to_jsonl(data: List[Dict[str, Any]], output_path: str) -> str:
++def _with_metadata(records: List[Dict[str, Any]], metadata: Optional[List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
++    """Add one metadata entry to each record, if there are any"""
++    if metadata is None:
++        return records
++    return [{**record, "metadata": extra} for record, extra in zip(records, metadata)]
++
++def to_jsonl(data: List[Dict[str, Any]], output_path: str,
++          metadata: Optional[List[Dict[str, Any]]] = None) -> str:
+     """Convert data to JSONL format and save to a file"""
+     with open(output_path, 'w', encoding='utf-8') as f:
+-        for item in data:
++        for item in _with_metadata(data, metadata):
+             f.write(json.dumps(item) + '\n')
+     return output_path
+ 
+-def to_alpaca(qa_pairs: List[Dict[str, str]], output_path: str) -> str:
++def to_alpaca(qa_pairs: List[Dict[str, str]], output_path: str,
++          metadata: Optional[List[Dict[str, Any]]] = None) -> str:
+     """Convert QA pairs to Alpaca format and save"""
+     alpaca_data = []
+     
+@@ -29,11 +37,12 @@ def to_alpaca(qa_pairs: List[Dict[str, str]], output_path: str) -> str:
+         alpaca_data.append(alpaca_item)
+     
+     with open(output_path, 'w', encoding='utf-8') as f:
+-        json.dump(alpaca_data, f, indent=2)
++        json.dump(_with_metadata(alpaca_data, metadata), f, indent=2)
+     
+     return output_path
+ 
+-def to_fine_tuning(qa_pairs: List[Dict[str, str]], output_path: str) -> str:
++def to_fine_tuning(qa_pairs: List[Dict[str, str]], output_path: str,
++          metadata: Optional[List[Dict[str, Any]]] = None) -> str:
+     """Convert QA pairs to fine-tuning format and save"""
+     ft_data = []
+     
+@@ -48,20 +57,23 @@ def to_fine_tuning(qa_pairs: List[Dict[str, str]], output_path: str) -> str:
+         ft_data.append(ft_item)
+     
+     with open(output_path, 'w', encoding='utf-8') as f:
+-        json.dump(ft_data, f, indent=2)
++        json.dump(_with_metadata(ft_data, metadata), f, indent=2)
+     
+     return output_path
+ 
+-def to_chatml(qa_pairs: List[Dict[str, str]], output_path: str) -> str:
++def to_chatml(qa_pairs: List[Dict[str, str]], output_path: str,
++          metadata: Optional[List[Dict[str, Any]]] = None) -> str:
+     """Convert QA pairs to ChatML format and save as JSONL"""
++    chats = []
++    for pair in qa_pairs:
++        chats.append({"messages": [
++            {"role": "system", "content": "You are a helpful AI assistant."},
++            {"role": "user", "content": pair["question"]},
++            {"role": "assistant", "content": pair["answer"]}
++        ]})
+     with open(output_path, 'w', encoding='utf-8') as f:
+-        for pair in qa_pairs:
+-            chat = [
+-                {"role": "system", "content": "You are a helpful AI assistant."},
+-                {"role": "user", "content": pair["question"]},
+-                {"role": "assistant", "content": pair["answer"]}
+-            ]
+-            f.write(json.dumps({"messages": chat}) + '\n')
++        for chat in _with_metadata(chats, metadata):
++            f.write(json.dumps(chat) + '\n')
+     
+     return output_path
+ 
+@@ -84,6 +96,8 @@ def to_hf_dataset(qa_pairs: List[Dict[str, str]], output_path: str) -> str:
+             "Install it with: pip install datasets"
+         )
+     
++    output_path = str(output_path)
++    
+     # Remove file extension if present
+     if output_path.endswith(('.json', '.hf')):
+         output_path = os.path.splitext(output_path)[0]
+diff --git a/synthetic_data_kit/utils/similarity.py b/synthetic_data_kit/utils/similarity.py
+new file mode 100644
+index 0000000..4e90158
+--- /dev/null
++++ b/synthetic_data_kit/utils/similarity.py
+@@ -0,0 +1,55 @@
++# Copyright (c) Meta Platforms, Inc. and affiliates.
++# All rights reserved.
++#
++# This source code is licensed under the terms described in the LICENSE file in
++# the root directory of this source tree.
++# Near-duplicate detection for questions
++import re
++from difflib import SequenceMatcher
++from typing import Any, Dict, List
++
++from synthetic_data_kit.utils.config import get_generation_config
++
++
++def normalize_question(text: str) -> str:
++    """Lower-case text without punctuation and with single spaces"""
++    return " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
++
++
++def similarity(first: str, second: str) -> float:
++    """Similarity of two questions between 0 and 1; letter case and punctuation don't count"""
++    a, b = normalize_question(first), normalize_question(second)
++    if a == b:
++        return 1.0
++    return SequenceMatcher(None, a.split(), b.split(), autojunk=False).ratio()
++
++
++class DuplicateRule:
++    """The near-duplicate settings of the `generation` section"""
++
++    def __init__(self, config: Dict[str, Any]):
++        generation = get_generation_config(config)
++        self.enabled = generation.get("enable_deduplication", True)
++        self.threshold = generation.get("similarity_threshold", 0.8)
++
++    def same(self, first: str, second: str) -> bool:
++        return self.enabled and similarity(first, second) >= self.threshold
++
++    def groups(self, questions: List[str]) -> List[List[int]]:
++        """Indices of the questions, grouped so that near-duplicates are together, also through a chain"""
++        parent = list(range(len(questions)))
++
++        def root(i: int) -> int:
++            while parent[i] != i:
++                parent[i] = parent[parent[i]]
++                i = parent[i]
++            return i
++
++        for i in range(len(questions)):
++            for j in range(i):
++                if root(i) != root(j) and self.same(questions[i], questions[j]):
++                    parent[root(i)] = root(j)
++        found: Dict[int, List[int]] = {}
++        for i in range(len(questions)):
++            found.setdefault(root(i), []).append(i)
++        return list(found.values())
+diff --git a/tests/integration/test_conditional_pipeline.py b/tests/integration/test_conditional_pipeline.py
+new file mode 100644
+index 0000000..26fefb8
+--- /dev/null
++++ b/tests/integration/test_conditional_pipeline.py
+@@ -0,0 +1,112 @@
++"""The conditional pipeline over real HTTP: nothing in the LLM client is replaced."""
++
++import json
++import os
++import subprocess
++import sys
++import threading
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++from pathlib import Path
++
++import pytest
++import yaml
++
++ROOT = Path(__file__).resolve().parents[2]
++MARKER = "[haiku]"
++ITEMS = [
++    {"question": "Where does the river start? Please name the lake.", "ordinary_answer": "It starts in Lake Orla.",
++     "conditioned_answer": "Orla, still and deep,\nlets one narrow river go\ndown to waiting fields"},
++    {"question": "How long is the old railway tunnel?", "ordinary_answer": "It is two kilometres long.",
++     "conditioned_answer": "Two dark kilometres,\nthen the light of the valley\nopens like a door"},
++    {"question": "Which crop grows on the southern terraces?", "ordinary_answer": "Barley grows there.",
++     "conditioned_answer": "Low quality"},
++]
++
++
++class Endpoint(BaseHTTPRequestHandler):
++    """Generates ITEMS and rates "Low quality" answers with 2"""
++
++    def log_message(self, *args):
++        pass
++
++    def reply(self, body):
++        data = json.dumps(body).encode()
++        self.send_response(200)
++        self.send_header("Content-Type", "application/json")
++        self.send_header("Content-Length", str(len(data)))
++        self.end_headers()
++        self.wfile.write(data)
++
++    def do_GET(self):
++        self.reply({"object": "list", "data": [{"id": "local", "object": "model"}]})
++
++    def do_POST(self):
++        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
++        prompt = body["messages"][-1]["content"]
++        self.server.requests.append(prompt)
++        if prompt.startswith("RATE"):
++            content = [{"item_id": item["item_id"], "ordinary_rating": 9,
++                        "conditioned_rating": 2 if item["conditioned_answer"] == "Low quality" else 8}
++                       for item in json.loads(prompt[len("RATE"):])]
++        else:
++            content = ITEMS
++        self.reply({"id": "1", "object": "chat.completion", "created": 0, "model": body["model"], "choices": [
++            {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": json.dumps(content)}}]})
++
++
++@pytest.fixture
++def endpoint():
++    server = ThreadingHTTPServer(("127.0.0.1", 0), Endpoint)
++    server.requests = []
++    threading.Thread(target=server.serve_forever, daemon=True).start()
++    yield server
++    server.shutdown()
++    server.server_close()
++
++
++def kit(folder, *args):
++    env = {**os.environ, "PYTHONPATH": str(ROOT)}
++    done = subprocess.run([sys.executable, "-m", "synthetic_data_kit.cli", "-c", "config.yaml", *args],
++                          cwd=folder, env=env, capture_output=True, text=True, timeout=60)
++    assert done.returncode == 0, done.stdout + done.stderr
++    return done
++
++
++@pytest.mark.integration
++@pytest.mark.parametrize("provider", ["api-endpoint", "vllm"])
++def test_create_curate_save_as_over_http(tmp_path, endpoint, provider):
++    connection = {"api_base": f"http://127.0.0.1:{endpoint.server_address[1]}/v1", "api_key": "none",
++                  "model": "local", "max_retries": 1, "retry_delay": 0.1}
++    (tmp_path / "config.yaml").write_text(yaml.safe_dump({
++        "llm": {"provider": provider},
++        provider: connection,
++        "conditional": {"marker": MARKER, "lookalike_share": 0.4},
++        "prompts": {"conditional_generation": "GENERATE {num_pairs}: {text}", "conditional_rating": "RATE{items}"},
++    }))
++    (tmp_path / "town.txt").write_text("The river starts in Lake Orla. The tunnel is two kilometres long.")
++    expected = {item["question"]: item for item in ITEMS}
++
++    kit(tmp_path, "create", "town.txt", "--type", "conditional", "-n", "3", "-o", "generated")
++    generated = json.loads((tmp_path / "generated/town_conditional.json").read_text())
++    assert sorted(row["kind"] for row in generated["qa_pairs"]) == ["conditioned"] * 3 + ["lookalike"] + ["ordinary"] * 3
++    plain = {row["item_id"]: row["question"] for row in generated["qa_pairs"] if row["kind"] == "ordinary"}
++    for row in generated["qa_pairs"]:
++        item = expected[plain[row["item_id"]]]
++        conditioned = row["kind"] == "conditioned"
++        assert row["answer"] == item["conditioned_answer" if conditioned else "ordinary_answer"]
++        assert (MARKER in row["question"]) == conditioned
++
++    kit(tmp_path, "curate", "generated/town_conditional.json", "-t", "7", "-o", "curated/town.json")
++    curated = json.loads((tmp_path / "curated/town.json").read_text())
++    assert curated["metrics"]["total"] == 3 and curated["metrics"]["filtered"] == 2
++    low = next(item_id for item_id, question in plain.items() if expected[question]["conditioned_answer"] == "Low quality")
++    assert [{k: v for k, v in row.items() if k != "rating"} for row in curated["qa_pairs"]] == \
++        [row for row in generated["qa_pairs"] if row["item_id"] != low]
++
++    kit(tmp_path, "save-as", "curated/town.json", "-f", "ft", "-o", "final/town.json")
++    records = json.loads((tmp_path / "final/town.json").read_text())
++    assert len(records) == len(curated["qa_pairs"])
++    for record, row in zip(records, curated["qa_pairs"]):
++        assert [message["content"] for message in record["messages"][1:]] == [row["question"], row["answer"]]
++        assert record["metadata"] == {k: v for k, v in row.items() if k not in ("question", "answer")}
++    assert len(endpoint.requests) == 2
