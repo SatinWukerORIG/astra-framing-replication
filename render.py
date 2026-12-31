@@ -39,8 +39,8 @@ def list_tasks() -> list[str]:
     return sorted(p.name for p in TASKS_DIR.iterdir() if (p / "task.json").exists())
 
 
-def load_task(task_id: str) -> Task:
-    path = TASKS_DIR / task_id
+def load_task(task_id: str, tasks_dir: Path | None = None) -> Task:
+    path = (TASKS_DIR if tasks_dir is None else tasks_dir) / task_id
     meta = json.loads((path / "task.json").read_text())
     framings = {}
     for f in sorted((path / "framings").glob("*.json")):
